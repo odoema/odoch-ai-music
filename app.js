@@ -142,6 +142,8 @@ const Local = {
     return [...mine, ...DEMO.map(d => ({...d, plays:d.plays + (stats[d.id]?.p||0), likes:d.likes + (stats[d.id]?.l||0)}))];
   },
   async likes(){ return this.user ? store.get("odoch_likes_"+this.user.id, []) : []; },
+  async creators(){ const u = Object.values(store.get("odoch_users", {})).sort((a, b) => (a.created || "").localeCompare(b.created || "")); return {total:u.length, first:u.slice(0, 500).map(x => x.username.toLowerCase())}; },
+  async weekly(){ const m = new Map(); (await this.songs()).forEach(x => m.set(x.id, Math.round(x.plays * (x.demo ? 0.18 : 1)))); return m; },
   async addSong(meta, audio, cover){
     const id = uid(); let cover_url = "";
     if (cover) cover_url = await resizeImage(cover, 360, "dataurl");
@@ -194,6 +196,8 @@ const Live = {
   async signIn(email, password){ const { data, error } = await this.sb.auth.signInWithPassword({email, password}); if (error) throw error; await this.setUser(data.user); },
   async signOut(){ await this.sb.auth.signOut(); this.user = null; },
   async songs(){ const { data, error } = await this.sb.from("songs").select("*").order("created_at", {ascending:false}).limit(1000); if (error) throw error; return data; },
+  async creators(){ const r = await this.sb.from("profiles").select("username", {count:"exact"}).order("created_at", {ascending:true}).limit(500); return {total:r.count || 0, first:(r.data || []).map(x => x.username.toLowerCase())}; },
+  async weekly(){ const { data, error } = await this.sb.rpc("weekly_chart"); if (error) return null; return new Map((data || []).map(r => [r.song_id, Number(r.week_plays)])); },
   async likes(){ if (!this.user) return []; const { data } = await this.sb.from("likes").select("song_id").eq("user_id", this.user.id); return (data||[]).map(r => r.song_id); },
   async addSong(meta, audio, cover){
     const folder = this.user.id, key = uid(), ext = (audio.name.split(".").pop() || "mp3").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -235,26 +239,30 @@ function resizeImage(file, size, as){
 const audioDuration = file => new Promise(res => { const a = new Audio(), u = URL.createObjectURL(file); a.preload = "metadata"; a.onloadedmetadata = () => { res(isFinite(a.duration) ? a.duration : 0); URL.revokeObjectURL(u); }; a.onerror = () => res(0); a.src = u; });
 
 /* ---------- State ---------- */
-const S = { songs:[], liked:new Set(), query:"", chartTab:"hot", chartSrc:"all", chartGenre:"all", queue:[], qi:-1, current:null, counted:new Set() };
+const S = { songs:[], liked:new Set(), query:"", chartTab:"hot", chartSrc:"all", chartGenre:"all", weekly:null, creators:{total:0, first:[]}, queue:[], qi:-1, current:null, counted:new Set() };
 const byId = id => S.songs.find(s => s.id === id);
-async function refresh(){ try { S.songs = await DB.songs(); } catch (e) { S.songs = []; toast("Could not load songs: " + e.message); } S.liked = new Set(await DB.likes().catch(() => [])); }
+async function refresh(){ try { S.songs = await DB.songs(); } catch (e) { S.songs = []; toast("Could not load songs: " + e.message); } S.liked = new Set(await DB.likes().catch(() => [])); S.weekly = await DB.weekly().catch(() => null); S.creators = await DB.creators().catch(() => ({total:0, first:[]})); }
 function ranked(list, tab = "hot"){
   const a = [...list];
   if (tab === "hot") a.sort((x,y) => hot(y) - hot(x));
   else if (tab === "top") a.sort((x,y) => y.plays - x.plays);
   else if (tab === "liked") a.sort((x,y) => y.likes - x.likes);
+  else if (tab === "week") a.sort((x,y) => wk(y) - wk(x) || hot(y) - hot(x));
   else a.sort((x,y) => new Date(y.created_at) - new Date(x.created_at));
   return a;
 }
+const wk = s => (S.weekly && S.weekly.get(s.id)) || 0;
+const founderNo = u => { const i = S.creators.first.indexOf(String(u || "").toLowerCase()); return i < 0 ? 0 : i + 1; };
+const spotsLeft = () => Math.max(0, 500 - S.creators.total);
 const srcTag = s => { const o = SRC[s.source] || SRC.other, nm = s.source === "other" && s.source_other ? s.source_other : o.name; return `<a class="tag" href="#source-${o.id}"><i style="background:${o.c}"></i>${esc(nm)}${s.model ? " · " + esc(s.model) : ""}</a>`; };
 
 /* ---------- Rendering ---------- */
 const view = () => $("#view");
 const card = (s, list) => `<article class="card"><div class="cv"><img src="${coverOf(s)}" alt="" loading="lazy"><button class="play" data-play="${esc(s.id)}" data-list="${list}" aria-label="Play ${esc(s.title)}">${S.current?.id === s.id && !audio.paused ? "❚❚" : "▶"}</button></div>
   <h3><a href="#song-${esc(s.id)}">${esc(s.title)}</a></h3><p class="by">${esc(s.artist)}</p>${srcTag(s)}</article>`;
-const chartRows = (list, key) => list.length ? `<ol class="chart">${list.map((s,i) => `<li class="${S.current?.id === s.id ? "playing" : ""}"><span class="n">${i+1}</span><img src="${coverOf(s)}" alt="" loading="lazy">
+const chartRows = (list, key, metric) => list.length ? `<ol class="chart">${list.map((s,i) => `<li class="${S.current?.id === s.id ? "playing" : ""}"><span class="n">${i+1}</span><img src="${coverOf(s)}" alt="" loading="lazy">
   <span class="t"><a href="#song-${esc(s.id)}">${esc(s.title)}</a><small>${esc(s.artist)} · ${esc(s.genre || "")}${s.demo ? " · demo" : ""}</small></span>
-  <span class="src">${srcTag(s)}</span><span class="num"><b>${fmtN(s.plays)}</b> plays<br>${fmtN(s.likes)} likes</span>
+  <span class="src">${srcTag(s)}</span><span class="num">${metric === "week" ? `<b>${fmtN(wk(s))}</b> this week<br>${fmtN(s.plays)} all time` : `<b>${fmtN(s.plays)}</b> plays<br>${fmtN(s.likes)} likes`}</span>
   <button class="rb" data-play="${esc(s.id)}" data-list="${key}" aria-label="Play ${esc(s.title)}">${S.current?.id === s.id && !audio.paused ? "❚❚" : "▶"}</button></li>`).join("")}</ol>` : `<p class="empty">No songs here yet. <a href="#upload">Be the first to upload one.</a></p>`;
 const lists = {};
 
@@ -282,7 +290,7 @@ function renderHome(){
   </div></section>
   <section class="band" style="background:var(--bg2)"><div class="wrap">
     <div class="row-head"><h2>New releases</h2><a href="#charts" data-tab="new">See all new →</a></div>
-    <div class="grid">${fresh.map(s => card(s, "fresh")).join("")}</div>
+    ${fresh.length ? `<div class="grid">${fresh.map(s => card(s, "fresh")).join("")}</div>` : `<p class="empty">New songs appear here the moment they are uploaded. <a href="#upload">Upload the first one.</a></p>`}
   </div></section>
   <section class="band promo"><div class="wrap promo-g">
     <img src="img/creator.webp" alt="A creator smiling at a laptop showing an orange sound wave" loading="lazy" width="1468" height="706">
@@ -291,12 +299,12 @@ function renderHome(){
       <p>Thousands of great AI songs sit forgotten in download folders. Give yours a stage.</p>
       <ol class="steps"><li><span><b>Make it</b> with Suno, Udio, ElevenLabs or any AI tool.</span></li><li><span><b>Upload it</b> in under a minute and tag the tool you used.</span></li><li><span><b>Share it</b> and climb the Odoch charts as people listen and like.</span></li></ol>
       <div class="actions"><a class="btn hot" href="#upload">Upload your AI song</a><a class="btn ghost promo-ghost" href="#pro">See creator plans</a></div>
-      <p class="fine" style="text-align:left;color:#b5aa9e;margin-top:14px">Founding Creators: the first 500 creators get Creator Pro free for 6 months.</p>
+      <p class="fine" style="text-align:left;color:#b5aa9e;margin-top:14px">Founding Creators: the first 500 creators get Creator Pro free for 6 months. <b style="color:#f6f1ea">${spotsLeft()} spots left.</b></p>
     </div>
   </div></section>
   <section class="band"><div class="wrap">
     <div class="row-head"><h2>Charts by AI tool</h2><a href="#sources">All AI sources →</a></div>
-    <div class="srcs">${counts.map(srcCard).join("")}</div>
+    ${counts.length ? `<div class="srcs">${counts.map(srcCard).join("")}</div>` : `<p class="empty">Each AI tool gets its own chart as songs arrive. <a href="#sources">See all 15 tools.</a></p>`}
   </div></section>`;
 }
 const srcCard = o => `<a class="src-card" href="#source-${o.id}" style="--c:${o.c}"><b>${esc(o.name)}</b><small>${esc(o.note)}</small><span class="cnt">${o.n} song${o.n === 1 ? "" : "s"}</span></a>`;
@@ -311,16 +319,17 @@ function renderCharts(srcId){
   const o = fixed && SRC[srcId];
   view().innerHTML = `<section class="banner" style="--img:url('img/crowd.webp')"><div class="wrap">
     ${o ? `<div class="row-head"><div><h1>${esc(o.name)} chart</h1><p style="margin:0">${esc(o.note)}. Every song here was made with ${esc(o.name)}.${o.url ? ` <a href="${o.url}" rel="noopener" target="_blank">Visit ${esc(o.name)} ↗</a>` : ""}</p></div><a class="btn hot" href="#upload">Upload a ${esc(o.name)} song</a></div>`
-      : `<h1>Odoch Top 100</h1><p>Ranked by plays and likes, weighted toward what's moving right now.</p>`}
+      : `<h1>Odoch Top 100</h1><p>Ranked by plays and likes from logged-in listeners. <b>This week</b> is the Odoch Weekly Top 10, counted over the last 7 days.</p>`}
   </div></section>
   <section class="band"><div class="wrap">
     <div class="filters">
-      <div class="seg" role="tablist">${[["hot","Hot"],["top","Most played"],["liked","Most liked"],["new","Newest"]].map(([k,l]) => `<button data-ctab="${k}" class="${S.chartTab === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="seg" role="tablist">${[["hot","Hot"],["week","This week"],["top","Most played"],["liked","Most liked"],["new","Newest"]].map(([k,l]) => `<button data-ctab="${k}" class="${S.chartTab === k ? "on" : ""}">${l}</button>`).join("")}</div>
       ${fixed ? "" : `<select id="fSrc" aria-label="AI source"><option value="all">All AI tools</option>${SOURCES.map(s => `<option value="${s.id}" ${S.chartSrc === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}
       <select id="fGenre" aria-label="Genre"><option value="all">All genres</option>${GENRES.map(g => `<option ${S.chartGenre === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
       ${list.length ? `<button class="btn" data-playall="chart">▶ Play all</button>` : ""}
     </div>
-    ${chartRows(list, "chart")}
+    ${S.chartTab === "week" && !S.weekly ? `<p class="fine" style="text-align:left">Weekly counts switch on once the site owner runs <code>supabase/weekly-chart.sql</code>. Until then this list follows the Hot chart.</p>` : ""}
+    ${chartRows(list, "chart", S.chartTab === "week" ? "week" : "")}
   </div></section>`;
 }
 
@@ -337,10 +346,13 @@ function renderSources(){
 function scoreboard(){
   const rowsB = SOURCES.map(o => { const l = S.songs.filter(s => s.source === o.id); return {...o, n:l.length, plays:l.reduce((a, s) => a + s.plays, 0), likes:l.reduce((a, s) => a + s.likes, 0)}; }).filter(r => r.n).sort((a, b) => b.plays - a.plays);
   const total = rowsB.reduce((a, r) => a + r.plays, 0) || 1;
+  if (!rowsB.length) return `<h2 style="margin:0">AI tool scoreboard</h2><p class="empty">The scoreboard fills in as songs are played. <a href="#upload">Upload a song</a> to put your AI tool on the board.</p>`;
   return `<div class="row-head"><div><h2 style="margin:0">AI tool scoreboard</h2><p style="color:var(--mute);margin:4px 0 0">Which AI tools make the songs people actually listen to, by share of all plays on Odoch.</p></div></div>
   <ol class="board">${rowsB.map((r, i) => `<li><span class="n">${i + 1}</span><a href="#source-${r.id}"><i style="background:${r.c}"></i>${esc(r.name)}</a><span class="barw"><span class="bar" style="width:${(r.plays / total * 100).toFixed(1)}%;background:${r.c}"></span></span><span class="num"><b>${(r.plays / total * 100).toFixed(1)}%</b> of plays<br>${r.n} song${r.n === 1 ? "" : "s"} · ${fmtN(r.likes)} likes</span></li>`).join("")}</ol>`;
 }
 
+const songUrl = s => location.href.split("#")[0].split("?")[0] + "#song-" + s.id;
+const shareText = (s, short) => short ? `Listen to "${s.title}" by ${s.artist}, made with ${(SRC[s.source] || SRC.other).name}, on the Odoch AI Music charts` : `Listen to "${s.title}" by ${s.artist} on Odoch, the charts for AI-made music. Play it so it climbs the chart: ${songUrl(s)}`;
 function renderSong(id){
   const s = byId(id);
   if (!s){ view().innerHTML = `<section class="band"><div class="wrap"><p class="empty">Song not found. <a href="#charts">Back to the charts</a></p></div></section>`; return; }
@@ -357,12 +369,15 @@ function renderSong(id){
         <button class="btn hot" data-play="${esc(s.id)}" data-list="single">▶ Play</button>
         <button class="btn ${S.liked.has(s.id) ? "like on" : ""}" data-like="${esc(s.id)}">♥ ${S.liked.has(s.id) ? "Liked" : "Like"}</button>
         <button class="btn" data-share="${esc(s.id)}">Copy link</button>
+        <a class="btn" href="https://wa.me/?text=${encodeURIComponent(shareText(s))}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText(s, true))}&url=${encodeURIComponent(songUrl(s))}" target="_blank" rel="noopener">Post on X</a>
         ${s.paid_plan ? `<a class="btn ghost" href="#partners">License this song</a>` : ""}
         ${mine ? `<button class="btn ghost" data-del="${esc(s.id)}">Delete</button>` : ""}
       </div>
       <div class="facts"><div><b>#${rank}</b><small>Odoch Hot chart</small></div><div><b>#${srcRank}</b><small>on ${esc((SRC[s.source]||SRC.other).name)}</small></div><div><b>${fmtN(s.plays)}</b><small>plays</small></div><div><b>${fmtN(s.likes)}</b><small>likes</small></div></div>
       ${s.prompt ? `<h3>Prompt used</h3><div class="box">${esc(s.prompt)}</div>` : ""}
       ${s.lyrics ? `<h3>Lyrics</h3><div class="box">${esc(s.lyrics)}</div>` : ""}
+      ${CONTACT && !s.demo ? `<p class="fine" style="text-align:left;margin-top:24px">Is this your song, a cloned voice, or against our rules? <a href="mailto:${esc(CONTACT)}?subject=${encodeURIComponent("Report song: " + s.title)}&body=${encodeURIComponent("Song link: " + songUrl(s) + "\n\nWhat is wrong:\n")}">Report it</a>.</p>` : ""}
     </div>
   </div></section>`;
 }
@@ -375,10 +390,12 @@ function renderUser(name){
   const plays = list.reduce((a,s) => a + s.plays, 0), likes = list.reduce((a,s) => a + s.likes, 0);
   const isMe = DB.user && DB.user.username.toLowerCase() === uname.toLowerCase();
   view().innerHTML = `<section class="band"><div class="wrap">
-    <div class="uhead"><span class="avatar">${esc(uname[0]?.toUpperCase())}</span><div><h1 style="margin:0">@${esc(uname)}</h1><p style="margin:0;color:var(--mute)">${list.length} song${list.length === 1 ? "" : "s"} · ${fmtN(plays)} plays · ${fmtN(likes)} likes</p></div>
+    <div class="uhead"><span class="avatar">${esc(uname[0]?.toUpperCase())}</span><div><h1 style="margin:0">@${esc(uname)}</h1>${founderNo(uname) ? `<span class="tag founder">★ Founding Creator #${founderNo(uname)}</span>` : ""}<p style="margin:0;color:var(--mute)">${list.length} song${list.length === 1 ? "" : "s"} · ${fmtN(plays)} plays · ${fmtN(likes)} likes</p></div>
     ${isMe ? `<a class="btn hot" href="#upload" style="margin-left:auto">Upload a song</a><button class="btn ghost" id="logout">Log out</button>` : ""}</div>
     ${list.length ? `<div class="grid">${list.map(s => card(s, "user")).join("")}</div>` : `<p class="empty">${isMe ? `You haven't uploaded anything yet. <a href="#upload">Upload your first AI song.</a>` : "No songs yet."}</p>`}
+    ${isMe && founderNo(uname) ? `<div class="notice" style="margin-top:24px"><b>You're Founding Creator #${founderNo(uname)} of 500.</b> You'll get Creator Pro free for 6 months when it launches.</div>` : ""}
     ${isMe && S.liked.size ? `<h2 style="margin-top:40px">Songs you liked</h2><div class="grid">${(lists.likedL = S.songs.filter(s => S.liked.has(s.id))).map(s => card(s, "likedL")).join("")}</div>` : ""}
+    ${isMe && CONTACT ? `<p class="fine" style="text-align:left;margin-top:40px">Want your account and data deleted? <a href="mailto:${esc(CONTACT)}?subject=${encodeURIComponent("Delete my Odoch account: @" + uname)}">Request deletion</a>. See our <a href="privacy.html">privacy policy</a>.</p>` : ""}
   </div></section>`;
 }
 
@@ -422,7 +439,7 @@ function renderUpload(){
       <label class="radio"><input type="radio" name="paid_plan" value="yes"> <span><b>Yes, on a paid plan</b><small>You hold commercial rights, so the song can earn money on Odoch (licensing, challenge prizes, and later tips).</small></span></label>
       <label class="radio"><input type="radio" name="paid_plan" value="no"> <span><b>No, a free plan, or I'm not sure</b><small>The song is streamed and ranked like any other, but it can't be sold or licensed.</small></span></label>
     </div>
-    <label class="check"><input type="checkbox" name="rights"> <span>I made this song with the AI tool I selected, and I have the right to share it publicly under that tool's terms (some free plans don't allow this). It doesn't copy another artist's voice or song without permission.</span></label>
+    <label class="check"><input type="checkbox" name="rights"> <span>I made this song with the AI tool I selected, and I have the right to share it publicly under that tool's terms (some free plans don't allow this). It doesn't copy another artist's voice or song without permission. I agree to the <a href="terms.html" target="_blank">terms of service</a>.</span></label>
     <p class="err" id="upErr" role="alert"></p>
     <button class="btn hot wide" id="upBtn">Publish to the charts</button>
   </form></div></section>`;
@@ -463,7 +480,7 @@ function renderPricing(){
   view().innerHTML = `<section class="band"><div class="wrap">
     <h1>Creator plans</h1>
     <p class="sub">Listening is always free. Creators choose how far they want to go.</p>
-    <div class="notice"><b>Payments are launching soon.</b> Founding Creators, the first 500 creators to sign up, will get Creator Pro free for 6 months. Create an account now to claim a place.</div>
+    <div class="notice"><b>Payments are launching soon.</b> Founding Creators, the first 500 creators to sign up, will get Creator Pro free for 6 months. <b>${spotsLeft()} of 500 spots left.</b> Create an account now to claim a place.</div>
     <div class="plans">
       <div class="plan"><h3>Free</h3><div class="price">UGX 0</div><ul><li>3 uploads a month</li><li>Listed on every chart</li><li>Basic play counts</li><li>Your own creator profile</li></ul>${DB.user ? `<a class="btn wide" href="#upload">Upload a song</a>` : `<button class="btn wide" data-auth-open="signup">Create a free account</button>`}</div>
       <div class="plan best"><span class="flag">Most popular</span><h3>Creator Pro</h3><div class="price">UGX 10,000<small> a month · MTN MoMo or Airtel Money</small></div><div class="alt">US$4.99 a month or US$49 a year by card, worldwide</div><ul><li>Unlimited uploads</li><li>Full analytics: who listens, where and for how long</li><li>Verified creator badge and custom profile</li><li>Entry to paid brand challenges</li><li>Sell licences to your paid-plan songs</li></ul><button class="btn hot wide" data-auth-open="signup">Become a Founding Creator</button></div>
