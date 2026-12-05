@@ -12,5 +12,5 @@ window.ODOCH_CONFIG = {
   SUPABASE_URL: "https://yhhqbldnekqwaapytbqb.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloaHFibGRuZWtxd2FhcHl0YnFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjE1NTYsImV4cCI6MjExMjAzNzU1Nn0.PGZTIcALfyu57k1VfaaEhpbAr49qDp1uThZ43O7hPXM",
   MAX_AUDIO_MB: 25,
-  CONTACT_EMAIL: ""        // e.g. "hello@odoch.com", shown on the Partners page
+  CONTACT_EMAIL: "trampurides@gmail.com"        // e.g. "hello@odoch.com", shown on the Partners page
 };
