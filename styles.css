@@ -283,3 +283,6 @@ input[type=range]{accent-color:var(--hot);height:24px}
 .btn.google .g{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);font-family:var(--disp);font-weight:800;font-size:13px}
 .or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:14px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+
+.tag.founder{background:color-mix(in srgb,#f5c518 22%,var(--card));color:light-dark(#7a5a00,#fde68a);margin:6px 0 4px}
+code{background:var(--bg2);padding:1px 6px;border-radius:6px;font-size:.92em}
