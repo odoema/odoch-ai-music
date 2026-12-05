@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odoch AI Music Rankings</title>
+<meta name="description" content="The charts for AI-made music. Upload songs made with Suno, Udio, ElevenLabs and more, and climb the Odoch rankings.">
+<meta property="og:title" content="Odoch AI Music Rankings">
+<meta property="og:description" content="The charts for AI-made music. Upload, listen, rank.">
+<link rel="icon" type="image/png" href="img/icon-64.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<meta property="og:image" content="img/hero.webp">
+<link rel="preload" as="image" href="img/hero.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#home" aria-label="Odoch AI Music Rankings home">
+    <img src="img/icon-96.png" alt="" width="44" height="44">
+    <span><b>Odoch</b> AI Music Rankings</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#charts" data-nav="charts">Charts</a>
+    <a href="#sources" data-nav="sources">AI sources</a>
+    <a href="#about" data-nav="about">About</a>
+  </nav>
+  <form class="search" id="searchForm" role="search">
+    <input id="searchInput" type="search" placeholder="Search songs, artists, AI tools" aria-label="Search">
+  </form>
+  <div class="acct" id="acct"></div>
+</header>
+
+<div class="mode" id="modeBanner" hidden></div>
+
+<main id="view" tabindex="-1"><p class="loading">Loading the charts…</p></main>
+
+<footer class="foot">
+  <div>
+    <b>Odoch AI Music Rankings</b>
+    <p>The home of AI-made music. Every song shows the AI tool it was made with.</p>
+  </div>
+  <nav aria-label="Footer">
+    <a href="#charts">Charts</a><a href="#upload">Upload</a><a href="#sources">AI sources</a><a href="#about">About and rules</a>
+  </nav>
+  <small>© <span id="yr"></span> Odoch AI Music Rankings. Songs belong to their creators, under the terms of the AI tool they used.</small>
+</footer>
+
+<!-- Player -->
+<div class="player" id="player" hidden>
+  <div class="p-now">
+    <img id="pCover" alt="">
+    <div><a id="pTitle" href="#home"></a><small id="pArtist"></small></div>
+    <button class="icon like" id="pLike" aria-label="Like">♥</button>
+  </div>
+  <div class="p-ctl">
+    <div class="p-btns">
+      <button class="icon" id="pPrev" aria-label="Previous">⏮</button>
+      <button class="icon big" id="pPlay" aria-label="Play">▶</button>
+      <button class="icon" id="pNext" aria-label="Next">⏭</button>
+    </div>
+    <div class="p-bar"><span id="pCur">0:00</span><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Seek"><span id="pDur">0:00</span></div>
+  </div>
+  <div class="p-vol"><span aria-hidden="true">🔊</span><input type="range" id="pVol" min="0" max="100" value="85" aria-label="Volume"></div>
+  <audio id="audio" preload="metadata"></audio>
+</div>
+
+<!-- Auth dialog -->
+<div class="modal" id="authModal" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="sheet split">
+    <div class="side" aria-hidden="true"><img src="img/join.webp" alt=""><p><b>Upload in seconds.</b><br>Get ranked. Get heard.</p></div>
+    <div class="main">
+    <button class="icon x" data-close aria-label="Close">✕</button>
+    <h2 id="authTitle">Join Odoch</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-auth="signup" class="on">Create account</button>
+      <button role="tab" data-auth="login">Log in</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label class="f" data-only="signup">Username<input name="username" autocomplete="username" placeholder="e.g. kampala_beats" maxlength="20"></label>
+      <label class="f">Email<input name="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label class="f">Password<input name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <p class="err" id="authErr" role="alert"></p>
+      <button class="btn hot wide" id="authBtn">Create account</button>
+      <p class="fine" data-only="signup">Takes about 10 seconds. You can upload as soon as you're in.</p>
+    </form>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
