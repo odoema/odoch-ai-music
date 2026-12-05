@@ -3,6 +3,7 @@
 const CFG = window.ODOCH_CONFIG || {};
 const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
 const MAX_MB = CFG.MAX_AUDIO_MB || 25;
+const CONTACT = (CFG.CONTACT_EMAIL || "").trim();
 
 /* ---------- Reference data ---------- */
 const SOURCES = [
@@ -102,7 +103,7 @@ const DEMO = [
 ].map(([title,artist,source,model,genre,plays,likes,days], i) => ({
   id:"demo"+(i+1), demo:true, user_id:"demo", username:"odoch", title, artist, source, model, genre,
   ai_level:["full","lyrics","hybrid","full"][i%4], prompt:`${genre.toLowerCase()} track, warm, ${["uplifting","late night","dreamy","energetic"][i%4]}, East African flavour`,
-  lyrics:"", plays, likes, duration:24, created_at:new Date(Date.now() - days*864e5 - i*3.6e6).toISOString(), cover_url:""
+  lyrics:"", paid_plan:i % 3 !== 2, plays, likes, duration:24, created_at:new Date(Date.now() - days*864e5 - i*3.6e6).toISOString(), cover_url:""
 }));
 
 /* ---------- Local (demo) backend ---------- */
@@ -265,7 +266,7 @@ function renderHome(){
     <div>
       <img class="hero-logo" src="img/logo.webp" alt="Odoch AI Music Rankings" width="1000" height="669">
       <h1>The charts for <span>AI‑made</span> music</h1>
-      <p class="lead">Made a banger with Suno, Udio, ElevenLabs or any other AI tool? Upload it in seconds, tag the tool you used, and let listeners push it up the Odoch rankings.</p>
+      <p class="lead">Made a banger with Suno, Udio, ElevenLabs or any other AI tool? Upload it in seconds, tag the tool you used, and get heard, ranked and paid as listeners push it up the Odoch charts.</p>
       <div class="ctas"><a class="btn dark" href="#upload">Upload your AI song</a><a class="btn ghost" href="#charts">See the charts</a></div>
       <div class="stats"><span><b>${fmtN(S.songs.length)}</b>songs ranked</span><span><b>${fmtN(plays)}</b>plays</span><span><b>${SOURCES.length - 1}+</b>AI tools tracked</span><span><b>${fmtN(creators)}</b>creators</span></div>
     </div>
@@ -287,7 +288,8 @@ function renderHome(){
       <h2>Your AI song could be the next #1</h2>
       <p>Thousands of great AI songs sit forgotten in download folders. Give yours a stage.</p>
       <ol class="steps"><li><span><b>Make it</b> with Suno, Udio, ElevenLabs or any AI tool.</span></li><li><span><b>Upload it</b> in under a minute and tag the tool you used.</span></li><li><span><b>Share it</b> and climb the Odoch charts as people listen and like.</span></li></ol>
-      <a class="btn hot" href="#upload">Upload your AI song</a>
+      <div class="actions"><a class="btn hot" href="#upload">Upload your AI song</a><a class="btn ghost promo-ghost" href="#pro">See creator plans</a></div>
+      <p class="fine" style="text-align:left;color:#b5aa9e;margin-top:14px">Founding Creators: the first 500 creators get Creator Pro free for 6 months.</p>
     </div>
   </div></section>
   <section class="band"><div class="wrap">
@@ -325,8 +327,16 @@ function renderSources(){
     <h1>AI sources</h1><p>Every song on Odoch is labelled with the AI tool that made it, so listeners always know what they're hearing. Pick a tool to see its own chart.</p>
   </div></section>
   <section class="band"><div class="wrap">
+    ${scoreboard()}
+    <h2 style="margin-top:40px">Every AI tool's chart</h2>
     <div class="srcs">${SOURCES.map(o => srcCard({...o, n:S.songs.filter(s => s.source === o.id).length})).join("")}</div>
   </div></section>`;
+}
+function scoreboard(){
+  const rowsB = SOURCES.map(o => { const l = S.songs.filter(s => s.source === o.id); return {...o, n:l.length, plays:l.reduce((a, s) => a + s.plays, 0), likes:l.reduce((a, s) => a + s.likes, 0)}; }).filter(r => r.n).sort((a, b) => b.plays - a.plays);
+  const total = rowsB.reduce((a, r) => a + r.plays, 0) || 1;
+  return `<div class="row-head"><div><h2 style="margin:0">AI tool scoreboard</h2><p style="color:var(--mute);margin:4px 0 0">Which AI tools make the songs people actually listen to, by share of all plays on Odoch.</p></div></div>
+  <ol class="board">${rowsB.map((r, i) => `<li><span class="n">${i + 1}</span><a href="#source-${r.id}"><i style="background:${r.c}"></i>${esc(r.name)}</a><span class="barw"><span class="bar" style="width:${(r.plays / total * 100).toFixed(1)}%;background:${r.c}"></span></span><span class="num"><b>${(r.plays / total * 100).toFixed(1)}%</b> of plays<br>${r.n} song${r.n === 1 ? "" : "s"} · ${fmtN(r.likes)} likes</span></li>`).join("")}</ol>`;
 }
 
 function renderSong(id){
@@ -340,11 +350,12 @@ function renderSong(id){
     <div>
       <h1>${esc(s.title)}</h1>
       <p style="font-size:18px;margin:0">by <b>${esc(s.artist)}</b> · uploaded by <a href="#u-${esc(s.username)}">@${esc(s.username)}</a> · ${ago(s.created_at)}</p>
-      <div class="meta">${srcTag(s)}${s.genre ? `<span class="tag">${esc(s.genre)}</span>` : ""}${s.ai_level ? `<span class="tag">${esc(LEVELS[s.ai_level] || s.ai_level)}</span>` : ""}${s.demo ? `<span class="tag demo">Demo song with sample audio</span>` : ""}</div>
+      <div class="meta">${srcTag(s)}${s.genre ? `<span class="tag">${esc(s.genre)}</span>` : ""}${s.ai_level ? `<span class="tag">${esc(LEVELS[s.ai_level] || s.ai_level)}</span>` : ""}${s.paid_plan ? `<span class="tag ok" title="Made on a paid plan of the AI tool">✓ Commercially cleared</span>` : `<span class="tag" title="Free-plan songs can be streamed but not sold or licensed">Free-plan song</span>`}${s.demo ? `<span class="tag demo">Demo song with sample audio</span>` : ""}</div>
       <div class="actions">
         <button class="btn hot" data-play="${esc(s.id)}" data-list="single">▶ Play</button>
         <button class="btn ${S.liked.has(s.id) ? "like on" : ""}" data-like="${esc(s.id)}">♥ ${S.liked.has(s.id) ? "Liked" : "Like"}</button>
         <button class="btn" data-share="${esc(s.id)}">Copy link</button>
+        ${s.paid_plan ? `<a class="btn ghost" href="#partners">License this song</a>` : ""}
         ${mine ? `<button class="btn ghost" data-del="${esc(s.id)}">Delete</button>` : ""}
       </div>
       <div class="facts"><div><b>#${rank}</b><small>Odoch Hot chart</small></div><div><b>#${srcRank}</b><small>on ${esc((SRC[s.source]||SRC.other).name)}</small></div><div><b>${fmtN(s.plays)}</b><small>plays</small></div><div><b>${fmtN(s.likes)}</b><small>likes</small></div></div>
@@ -386,6 +397,7 @@ function renderUpload(){
     <p style="color:var(--mute);margin-top:0">Fields marked * are required. The AI tool you pick is shown on your song everywhere it appears.</p>
     <div class="legend">1. Which AI made it? *</div>
     <div class="chips" id="srcChips">${SOURCES.map(o => `<button type="button" class="chip" data-src="${o.id}"><i style="background:${o.c}"></i>${esc(o.name)}</button>`).join("")}</div>
+    <p class="hint" id="udioHint" hidden>Udio has switched off downloads, and its songs are meant to stay inside Udio's own app. Only upload a Udio song if Udio's terms let you share it outside Udio.</p>
     <div class="two" style="margin-top:12px">
       <label class="f" id="otherWrap" hidden>Name of the AI tool *<input name="source_other" maxlength="40" placeholder="e.g. Tad AI"></label>
       <label class="f">Model or version<input name="model" maxlength="30" placeholder="e.g. v4.5, v5, Lyria 2"><small>Optional, but it helps listeners compare.</small></label>
@@ -402,12 +414,18 @@ function renderUpload(){
     <div class="legend">3. Behind the song (optional)</div>
     <label class="f">Prompt you used<textarea name="prompt" maxlength="1000" placeholder="e.g. upbeat afrobeats, female vocals, talking drums, love song about Kampala nights"></textarea><small>Sharing your prompt helps other creators learn and builds trust with listeners.</small></label>
     <label class="f">Lyrics<textarea name="lyrics" maxlength="5000"></textarea></label>
+    <div class="legend">4. Rights *</div>
+    <p class="f" style="margin:0 0 8px">Was this song made on a <b>paid plan</b> of the AI tool?</p>
+    <div class="radios">
+      <label class="radio"><input type="radio" name="paid_plan" value="yes"> <span><b>Yes, on a paid plan</b><small>You hold commercial rights, so the song can earn money on Odoch (licensing, challenge prizes, and later tips).</small></span></label>
+      <label class="radio"><input type="radio" name="paid_plan" value="no"> <span><b>No, a free plan, or I'm not sure</b><small>The song is streamed and ranked like any other, but it can't be sold or licensed.</small></span></label>
+    </div>
     <label class="check"><input type="checkbox" name="rights"> <span>I made this song with the AI tool I selected, and I have the right to share it publicly under that tool's terms (some free plans don't allow this). It doesn't copy another artist's voice or song without permission.</span></label>
     <p class="err" id="upErr" role="alert"></p>
     <button class="btn hot wide" id="upBtn">Publish to the charts</button>
   </form></div></section>`;
   const f = $("#upForm"); let srcSel = "";
-  f.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { srcSel = b.dataset.src; f.querySelectorAll("[data-src]").forEach(x => x.classList.toggle("on", x === b)); $("#otherWrap").hidden = srcSel !== "other"; });
+  f.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { srcSel = b.dataset.src; f.querySelectorAll("[data-src]").forEach(x => x.classList.toggle("on", x === b)); $("#otherWrap").hidden = srcSel !== "other"; $("#udioHint").hidden = srcSel !== "udio"; });
   const wire = (id, nm) => { const d = $(id), inp = d.querySelector("input"); const show = () => { const fl = inp.files[0]; d.classList.toggle("has", !!fl); d.firstChild.textContent = fl ? `✓ ${fl.name} (${(fl.size/1048576).toFixed(1)} MB) ` : d.dataset.lbl; };
     d.dataset.lbl = d.firstChild.textContent; inp.onchange = show;
     d.ondragover = e => { e.preventDefault(); }; d.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files.length){ inp.files = e.dataTransfer.files; show(); } }; void nm; };
@@ -424,14 +442,61 @@ function renderUpload(){
     if (!v("title")) return fail("Give your song a title.");
     if (!v("artist")) return fail("Add an artist name.");
     if (!v("genre")) return fail("Choose a genre.");
+    if (!fd.get("paid_plan")) return fail("Tell us whether the song was made on a paid plan.");
     if (!f.rights.checked) return fail("Please confirm you have the right to share this song.");
     err.textContent = ""; btn.disabled = true; btn.textContent = "Uploading…";
     try {
       const duration = await audioDuration(audioF);
-      const song = await DB.addSong({title:v("title"), artist:v("artist"), source:srcSel, source_other:srcSel === "other" ? v("source_other") : null, model:v("model") || null, genre:v("genre"), ai_level:v("ai_level"), prompt:v("prompt") || null, lyrics:v("lyrics") || null, duration}, audioF, coverF);
+      const song = await DB.addSong({title:v("title"), artist:v("artist"), source:srcSel, source_other:srcSel === "other" ? v("source_other") : null, model:v("model") || null, genre:v("genre"), ai_level:v("ai_level"), prompt:v("prompt") || null, lyrics:v("lyrics") || null, paid_plan:fd.get("paid_plan") === "yes", duration}, audioF, coverF);
       await refresh(); toast("Your song is live on the charts!"); location.hash = "#song-" + song.id;
     } catch (ex) { fail(ex.message || "Upload failed. Please try again."); btn.disabled = false; btn.textContent = "Publish to the charts"; }
   };
+}
+
+const contactBlock = what => CONTACT
+  ? `<p>Email <a href="mailto:${esc(CONTACT)}?subject=${encodeURIComponent(what)}">${esc(CONTACT)}</a> with the subject “${esc(what)}”.</p>`
+  : `<p class="muted">Contact details are coming soon. In the meantime, create an account so we can reach you.</p>`;
+
+function renderPricing(){
+  view().innerHTML = `<section class="band"><div class="wrap">
+    <h1>Creator plans</h1>
+    <p class="sub">Listening is always free. Creators choose how far they want to go.</p>
+    <div class="notice"><b>Payments are launching soon.</b> Founding Creators, the first 500 creators to sign up, will get Creator Pro free for 6 months. Create an account now to claim a place.</div>
+    <div class="plans">
+      <div class="plan"><h3>Free</h3><div class="price">UGX 0</div><ul><li>3 uploads a month</li><li>Listed on every chart</li><li>Basic play counts</li><li>Your own creator profile</li></ul>${DB.user ? `<a class="btn wide" href="#upload">Upload a song</a>` : `<button class="btn wide" data-auth-open="signup">Create a free account</button>`}</div>
+      <div class="plan best"><span class="flag">Most popular</span><h3>Creator Pro</h3><div class="price">UGX 10,000<small> a month · MTN MoMo or Airtel Money</small></div><div class="alt">US$4.99 a month or US$49 a year by card, worldwide</div><ul><li>Unlimited uploads</li><li>Full analytics: who listens, where and for how long</li><li>Verified creator badge and custom profile</li><li>Entry to paid brand challenges</li><li>Sell licences to your paid-plan songs</li></ul><button class="btn hot wide" data-auth-open="signup">Become a Founding Creator</button></div>
+      <div class="plan"><h3>Boost</h3><div class="price">UGX 5,000 to 70,000<small> per campaign</small></div><div class="alt">US$2 to US$20 by card</div><ul><li>Your song in Promoted slots on Home and genre pages</li><li>Runs for 1 to 7 days</li><li>A results report at the end</li><li>Always labelled Promoted</li></ul><button class="btn wide" disabled>Coming soon</button></div>
+    </div>
+    <div class="rule-box"><b>Our one rule: money never buys chart position.</b> Boosts buy promoted placement that is always labelled. The charts themselves come only from real listening and likes, so a number 1 on Odoch means something.</div>
+  </div></section>`;
+}
+
+function renderChallenges(){
+  view().innerHTML = `<section class="banner" style="--img:url('img/crowd.webp')"><div class="wrap">
+    <h1>Challenges</h1><p>Themed contests where creators compete, fans vote, and the best song wins. Brands run challenges to find their next jingle or campaign anthem.</p>
+  </div></section>
+  <section class="band"><div class="wrap">
+    <ol class="steps light"><li><span><b>A brief is announced,</b> for example “an anthem for Kampala”, with the rules and the reward.</span></li><li><span><b>Creators make and upload songs</b> with any AI tool, tagged to the challenge.</span></li><li><span><b>Fans listen and vote</b> on Odoch, and the leaderboard updates live.</span></li><li><span><b>The winner is announced,</b> and the song is featured, played and rewarded.</span></li></ol>
+    <div class="ch-card"><div><span class="tag">Coming soon</span><h2>Kampala Anthem</h2><p>Odoch's first challenge: the song that sounds most like Kampala, in any genre and made with any AI tool. The date, rules and reward will be announced here.</p></div>${DB.user ? `<a class="btn hot" href="#upload">Get a song ready</a>` : `<button class="btn hot" data-auth-open="signup">Sign up to take part</button>`}</div>
+    <p style="margin-top:12px">Only songs marked “Commercially cleared” can win cash prizes or be used by a sponsoring brand.</p>
+    <h2 style="margin-top:36px">Run a challenge for your brand</h2>
+    <p>Get original songs made for your brand by Africa's AI music creators, with fan voting that builds buzz along the way. <a href="#partners">See partner options</a>.</p>
+  </div></section>`;
+}
+
+function renderPartners(){
+  view().innerHTML = `<section class="band"><div class="wrap">
+    <h1>Work with Odoch</h1>
+    <p class="sub">Odoch is the neutral chart for AI-made music, built in Kampala for creators everywhere.</p>
+    <div class="plans four">
+      <div class="plan"><h3>Brands</h3><p>Run a challenge: creators compete to make your jingle or campaign anthem, and fans vote.</p><div class="alt">From US$3,000 per challenge</div></div>
+      <div class="plan"><h3>Businesses and media</h3><p>License commercially cleared AI songs for ads, videos, radio and podcasts. Creators keep 75% of every sale.</p><div class="alt">Licensing marketplace beta: 2027</div></div>
+      <div class="plan"><h3>AI music companies</h3><p>The Odoch AI Music Index tracks which tools, genres and prompts are winning with real listeners.</p><div class="alt">Reports and API: 2028</div></div>
+      <div class="plan"><h3>Investors</h3><p>Odoch is raising a pre-seed round to grow from Kampala across Africa and worldwide. A business plan is available on request.</p><div class="alt">Pre-seed round open</div></div>
+    </div>
+    <h2 style="margin-top:36px">Get in touch</h2>
+    ${contactBlock("Partnership enquiry")}
+  </div></section>`;
 }
 
 function renderAbout(){
@@ -442,7 +507,8 @@ function renderAbout(){
     <ul>
       <li><b>Hot</b> mixes plays and likes (a like counts as five plays) and gently favours newer songs, so fresh tracks can break through.</li>
       <li><b>Most played</b> and <b>Most liked</b> are all-time totals.</li>
-      <li>A play counts after 10 seconds of listening, once per song per visit.</li>
+      <li>A play counts after 10 seconds of listening, only from logged-in listeners, and once per song per listener per day. This keeps bots and repeat-clicking off the charts.</li>
+      <li><b>Money never buys chart position.</b> When creators pay to promote a song, it appears only in slots clearly labelled Promoted, never higher in the charts.</li>
       <li>Every AI tool has its own chart, so Suno songs, Udio songs and the rest each get their own leaderboard.</li>
     </ul>
     <h2>The transparency rule</h2>
@@ -450,6 +516,7 @@ function renderAbout(){
     <h2>Upload rules</h2>
     <ul>
       <li>Only upload songs you made, and that your AI tool's plan lets you share publicly.</li>
+      <li>Say honestly whether a song was made on a paid plan. Only paid-plan songs, marked "Commercially cleared", can earn money on Odoch.</li>
       <li>No cloning of real artists' voices, and no re-uploads of other people's songs.</li>
       <li>No hateful, sexual or violent content.</li>
     </ul>
@@ -521,7 +588,13 @@ audio.ontimeupdate = () => {
   const d = audio.duration || 0, t = audio.currentTime; $("#pCur").textContent = fmtT(t); $("#pDur").textContent = fmtT(d);
   if (!seeking) $("#pSeek").value = d ? t/d*1000 : 0;
   const s = S.current;
-  if (s && !S.counted.has(s.id) && (t >= 10 || (d && t/d > .5))){ S.counted.add(s.id); s.plays++; DB.play(s.id).catch(() => {}); }
+  if (s && !S.counted.has(s.id) && (t >= 10 || (d && t/d > .5))){
+    S.counted.add(s.id);
+    if (!DB.user){ if (!S.nudged){ S.nudged = true; toast("Log in to make your plays count on the charts"); } return; }
+    const k = "odoch_played_" + DB.user.id, seen = store.get(k, {}), now = Date.now();
+    if (seen[s.id] && now - seen[s.id] < 864e5) return;
+    seen[s.id] = now; store.set(k, seen); s.plays++; DB.play(s.id).catch(() => {});
+  }
 };
 let seeking = false;
 $("#pSeek").oninput = () => { seeking = true; }; $("#pSeek").onchange = e => { if (audio.duration) audio.currentTime = e.target.value/1000*audio.duration; seeking = false; };
@@ -573,7 +646,7 @@ function route(){
   const name = h.startsWith("song-") ? "song" : h.startsWith("source-") ? "source" : h.startsWith("u-") ? "user" : h;
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === name || (name === "source" && a.dataset.nav === "sources")));
   if (name === "source"){ const sid = h.slice(7); if (lastSrc !== sid){ lastSrc = sid; S.chartGenre = "all"; } } else lastSrc = null;
-  ({ home:renderHome, charts:() => renderCharts(), sources:renderSources, about:renderAbout, upload:renderUpload, search:renderSearch,
+  ({ home:renderHome, charts:() => renderCharts(), sources:renderSources, about:renderAbout, pro:renderPricing, challenges:renderChallenges, partners:renderPartners, upload:renderUpload, search:renderSearch,
      me:() => renderUser("me"), song:() => renderSong(h.slice(5)), source:() => renderCharts(h.slice(7)), user:() => renderUser(h.slice(2)) }[name] || renderHome)();
   syncButtons();
 }

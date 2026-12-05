@@ -11,5 +11,6 @@
 window.ODOCH_CONFIG = {
   SUPABASE_URL: "",      // e.g. "https://abcdefghijkl.supabase.co"
   SUPABASE_ANON_KEY: "", // e.g. "eyJhbGciOi..."
-  MAX_AUDIO_MB: 25
+  MAX_AUDIO_MB: 25,
+  CONTACT_EMAIL: ""        // e.g. "hello@odoch.com", shown on the Partners page
 };
