@@ -129,6 +129,7 @@ const Local = {
     users[username.toLowerCase()] = u; store.set("odoch_users", users); store.set("odoch_session", username.toLowerCase());
     this.user = {id:u.id, username}; return {ok:true};
   },
+  async google(){ throw new Error("Google sign-in switches on when the site's database (Supabase) is connected. For now, use email."); },
   async signIn(email, password){
     const users = store.get("odoch_users", {}), h = await sha(email+":"+password);
     const e = Object.entries(users).find(([,u]) => u.email === email && u.hash === h);
@@ -171,7 +172,7 @@ const Live = {
   sb:null, user:null,
   async init(){
     await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; s.onload = res; s.onerror = () => rej(new Error("Could not load Supabase")); document.head.appendChild(s); });
-    this.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+    this.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{flowType:'pkce', detectSessionInUrl:true, persistSession:true}});
     const { data } = await this.sb.auth.getSession();
     await this.setUser(data.session?.user);
     this.sb.auth.onAuthStateChange((_e, sess) => { this.setUser(sess?.user).then(renderAcct); });
@@ -189,6 +190,7 @@ const Live = {
     if (!data.session) return {confirm:true};
     await this.setUser(data.user); return {ok:true};
   },
+  async google(){ const { error } = await this.sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.origin + location.pathname}}); if (error) throw error; },
   async signIn(email, password){ const { data, error } = await this.sb.auth.signInWithPassword({email, password}); if (error) throw error; await this.setUser(data.user); },
   async signOut(){ await this.sb.auth.signOut(); this.user = null; },
   async songs(){ const { data, error } = await this.sb.from("songs").select("*").order("created_at", {ascending:false}).limit(1000); if (error) throw error; return data; },
@@ -541,6 +543,10 @@ function setAuthMode(){
   $("#authErr").textContent = "";
   $("#authForm [name=password]").autocomplete = authMode === "signup" ? "new-password" : "current-password";
 }
+$("#googleBtn").onclick = async () => {
+  const btn = $("#googleBtn"), err = $("#authErr"); err.textContent = ""; btn.disabled = true;
+  try { await DB.google(); } catch (ex) { err.textContent = ex.message || "Google sign-in failed. Please try again."; btn.disabled = false; }
+};
 $("#authForm").onsubmit = async e => {
   e.preventDefault(); const f = e.target, err = $("#authErr"), btn = $("#authBtn");
   const username = f.username.value.trim(), email = f.email.value.trim().toLowerCase(), password = f.password.value;
@@ -657,6 +663,7 @@ window.addEventListener("hashchange", () => { route(); if (lastHash !== location
 (async () => {
   $("#yr").textContent = new Date().getFullYear();
   try { await DB.init(); } catch (e) { toast(e.message); }
+  if (/[?&](code|error)=/.test(location.search)){ const err = new URLSearchParams(location.search).get("error_description"); history.replaceState(null, "", location.pathname + location.hash); if (err) toast(err); else if (DB.user) toast(`Welcome, @${DB.user.username}!`); }
   if (!LIVE){ const m = $("#modeBanner"); m.hidden = false; m.innerHTML = "<b>Demo mode.</b> Accounts and uploads are saved in this browser only. Songs marked demo use sample audio."; }
   await refresh(); renderAcct(); route();
 })();

@@ -11,9 +11,21 @@ create unique index if not exists profiles_username_lower on public.profiles (lo
 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare base text; candidate text; n int := 0;
 begin
-  insert into public.profiles (id, username)
-  values (new.id, coalesce(new.raw_user_meta_data->>'username', 'user_' || substr(new.id::text, 1, 8)));
+  -- Email sign-ups choose a username; Google sign-ups get one made from their name or email.
+  base := coalesce(new.raw_user_meta_data->>'username', new.raw_user_meta_data->>'full_name',
+                   new.raw_user_meta_data->>'name', split_part(new.email, '@', 1), 'creator');
+  base := left(regexp_replace(lower(base), '[^a-z0-9_]+', '_', 'g'), 16);
+  base := trim(both '_' from base);
+  if char_length(base) < 3 then base := base || '_ai'; end if;
+  if char_length(base) < 3 then base := 'creator'; end if;
+  candidate := base;
+  while exists (select 1 from public.profiles where lower(username) = lower(candidate)) loop
+    n := n + 1; candidate := left(base, 15) || '_' || (floor(random() * 9000) + 1000)::int;
+    if n > 20 then candidate := 'creator_' || substr(new.id::text, 1, 8); exit; end if;
+  end loop;
+  insert into public.profiles (id, username) values (new.id, candidate);
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;

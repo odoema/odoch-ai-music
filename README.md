@@ -37,6 +37,20 @@ GitHub Pages can only host files. It can't store accounts or songs, so the site 
 
 Reload the site. The demo banner disappears, and accounts, uploads, plays and likes are now shared with everyone. The anon key is meant to be public: the rules in `schema.sql` make sure people can only upload or delete their own songs, and nobody can edit play or like counts directly.
 
+## Step 3: Turn on "Continue with Google" (10 minutes, free)
+
+Do Step 2 first. Google sign-in runs through Supabase.
+
+1. Go to console.cloud.google.com, create a project (for example "Odoch"), then open **APIs & Services → OAuth consent screen**. Choose **External**, enter the app name "Odoch AI Music Rankings", your support email and your logo, and save.
+2. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Choose **Web application**.
+   - **Authorized JavaScript origins:** `https://odoema.github.io`
+   - **Authorized redirect URIs:** `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (copy the exact address from Supabase: **Authentication → Sign In / Providers → Google**)
+3. Copy the **Client ID** and **Client secret**.
+4. In Supabase, open **Authentication → Sign In / Providers → Google**, switch it on, paste the Client ID and secret, and save.
+5. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to `https://odoema.github.io/odoch-ai-music/` and add the same address under **Redirect URLs**.
+
+People who sign in with Google get a username made from their name automatically (for example `sarah_nakato`). Until Step 2 is done, the Google button explains that it isn't switched on yet.
+
 ## Using your own domain
 
 In **Settings → Pages → Custom domain**, enter something like `odochmusic.com` and follow GitHub's DNS instructions. Then update the Site URL in Supabase.

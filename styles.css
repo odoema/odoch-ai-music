@@ -276,3 +276,10 @@ input[type=range]{accent-color:var(--hot);height:24px}
 .ch-card h2{margin:8px 0 6px}.ch-card p{margin:0;color:#d9d0c5;max-width:40em}
 .ch-card .tag{background:var(--hot);color:var(--hotInk)}
 .promo .promo-ghost{color:#f6f1ea;border-color:#f6f1ea66}
+
+/* Google sign-in */
+.btn.google{background:var(--card);border:1px solid var(--line);font-weight:700;gap:10px}
+.btn.google:hover{border-color:var(--ink)}
+.btn.google .g{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);font-family:var(--disp);font-weight:800;font-size:13px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:14px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
