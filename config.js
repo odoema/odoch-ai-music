@@ -9,8 +9,8 @@
 // The anon key is meant to be public; the database rules in schema.sql protect your data.
 
 window.ODOCH_CONFIG = {
-  SUPABASE_URL: "",      // e.g. "https://abcdefghijkl.supabase.co"
-  SUPABASE_ANON_KEY: "", // e.g. "eyJhbGciOi..."
+  SUPABASE_URL: "https://yhhqbldnekqwaapytbqb.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloaHFibGRuZWtxd2FhcHl0YnFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjE1NTYsImV4cCI6MjExMjAzNzU1Nn0.PGZTIcALfyu57k1VfaaEhpbAr49qDp1uThZ43O7hPXM",
   MAX_AUDIO_MB: 25,
   CONTACT_EMAIL: ""        // e.g. "hello@odoch.com", shown on the Partners page
 };
