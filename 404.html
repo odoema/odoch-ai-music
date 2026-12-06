@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Odoch AI Music Rankings</title>
+<meta name="robots" content="noindex">
+<script>
+// Song links look like /odoch-ai-music/s/<id>.html. If that page hasn't been generated yet, open the song in the app instead.
+(function () {
+  var base = "/odoch-ai-music/";
+  var m = location.pathname.match(/\/s\/([0-9a-f-]{36})(\.html)?\/?$/i);
+  location.replace(base + (m ? "#song-" + m[1] : ""));
+})();
+</script>
+</head><body><p>Opening Odoch… <a href="/odoch-ai-music/">Continue</a></p></body></html>

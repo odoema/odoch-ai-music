@@ -286,3 +286,5 @@ input[type=range]{accent-color:var(--hot);height:24px}
 
 .tag.founder{background:color-mix(in srgb,#f5c518 22%,var(--card));color:light-dark(#7a5a00,#fde68a);margin:6px 0 4px}
 code{background:var(--bg2);padding:1px 6px;border-radius:6px;font-size:.92em}
+.foot .social{flex-basis:100%}
+.foot .social a{margin-left:14px;font-weight:600}

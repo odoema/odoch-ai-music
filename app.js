@@ -159,6 +159,7 @@ const Local = {
     const all = store.get("odoch_songs", []), s = all.find(x => x.id === id); if (s){ s[key === "p" ? "plays" : "likes"] += d; store.set("odoch_songs", all); }
   },
   async play(id){ this.bump(id, "p", 1); },
+  async track(){},
   async toggleLike(id){
     const k = "odoch_likes_"+this.user.id, l = store.get(k, []), on = !l.includes(id);
     store.set(k, on ? [...l, id] : l.filter(x => x !== id)); this.bump(id, "l", on ? 1 : -1); return on;
@@ -216,6 +217,7 @@ const Live = {
     if (s.cover_path) await this.sb.storage.from("covers").remove([s.cover_path]);
   },
   async play(id){ await this.sb.rpc("increment_play", {sid:id}); },
+  async track(v){ await this.sb.from("visits").insert(v); },
   async toggleLike(id){
     const { data } = await this.sb.from("likes").select("song_id").eq("user_id", this.user.id).eq("song_id", id).maybeSingle();
     if (data){ await this.sb.from("likes").delete().eq("user_id", this.user.id).eq("song_id", id); return false; }
@@ -351,7 +353,8 @@ function scoreboard(){
   <ol class="board">${rowsB.map((r, i) => `<li><span class="n">${i + 1}</span><a href="#source-${r.id}"><i style="background:${r.c}"></i>${esc(r.name)}</a><span class="barw"><span class="bar" style="width:${(r.plays / total * 100).toFixed(1)}%;background:${r.c}"></span></span><span class="num"><b>${(r.plays / total * 100).toFixed(1)}%</b> of plays<br>${r.n} song${r.n === 1 ? "" : "s"} · ${fmtN(r.likes)} likes</span></li>`).join("")}</ol>`;
 }
 
-const songUrl = s => location.href.split("#")[0].split("?")[0] + "#song-" + s.id;
+const SITE_BASE = location.origin + location.pathname.replace(/[^/]*$/, "");
+const songUrl = s => s.demo ? SITE_BASE + "#song-" + s.id : SITE_BASE + "s/" + s.id + ".html";
 const shareText = (s, short) => short ? `Listen to "${s.title}" by ${s.artist}, made with ${(SRC[s.source] || SRC.other).name}, on the Odoch AI Music charts` : `Listen to "${s.title}" by ${s.artist} on Odoch, the charts for AI-made music. Play it so it climbs the chart: ${songUrl(s)}`;
 function renderSong(id){
   const s = byId(id);
@@ -667,13 +670,28 @@ let lastSrc = null;
 function route(){
   const h = decodeURIComponent(location.hash.slice(1)) || "home";
   const name = h.startsWith("song-") ? "song" : h.startsWith("source-") ? "source" : h.startsWith("u-") ? "user" : h;
+  track(name);
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === name || (name === "source" && a.dataset.nav === "sources")));
   if (name === "source"){ const sid = h.slice(7); if (lastSrc !== sid){ lastSrc = sid; S.chartGenre = "all"; } } else lastSrc = null;
   ({ home:renderHome, charts:() => renderCharts(), sources:renderSources, about:renderAbout, pro:renderPricing, challenges:renderChallenges, partners:renderPartners, upload:renderUpload, search:renderSearch,
      me:() => renderUser("me"), song:() => renderSong(h.slice(5)), source:() => renderCharts(h.slice(7)), user:() => renderUser(h.slice(2)) }[name] || renderHome)();
   syncButtons();
 }
-let lastHash = "";
+let lastHash = "", lastTracked = "", firstVisit = true;
+// Anonymous, cookie-free visit counting: page type, where the visit came from, phone or computer. No IP addresses or names.
+function track(page){
+  if (!LIVE || page === lastTracked) return; lastTracked = page;
+  let vid = store.get("odoch_vid", ""); if (!vid){ vid = uid(); store.set("odoch_vid", vid); }
+  const q = new URLSearchParams(location.search); let ref = "";
+  if (firstVisit){ try { const r = document.referrer && new URL(document.referrer).hostname; if (r && r !== location.hostname) ref = r; } catch {} }
+  const v = { page:String(page).slice(0, 40), ref:ref.slice(0, 100), source:(q.get("utm_source") || q.get("ref") || "").slice(0, 40), device:matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop", visitor:vid.slice(0, 40), first:firstVisit };
+  firstVisit = false; DB.track(v).catch(() => {});
+}
+function renderSocial(){
+  const S2 = CFG.SOCIAL || {}, names = {tiktok:"TikTok", instagram:"Instagram", x:"X", whatsapp:"WhatsApp Channel", youtube:"YouTube"};
+  const links = Object.entries(names).filter(([k]) => S2[k]).map(([k, n]) => `<a href="${esc(S2[k])}" target="_blank" rel="noopener">${n}</a>`);
+  const el = $("#social"); if (el) el.innerHTML = links.length ? `<b>Follow Odoch:</b> ${links.join("")}` : "";
+}
 window.addEventListener("hashchange", () => { route(); if (lastHash !== location.hash) window.scrollTo(0,0); lastHash = location.hash; });
 
 /* ---------- Boot ---------- */
@@ -682,6 +700,6 @@ window.addEventListener("hashchange", () => { route(); if (lastHash !== location
   try { await DB.init(); } catch (e) { toast(e.message); }
   if (/[?&](code|error)=/.test(location.search)){ const err = new URLSearchParams(location.search).get("error_description"); history.replaceState(null, "", location.pathname + location.hash); if (err) toast(err); else if (DB.user) toast(`Welcome, @${DB.user.username}!`); }
   if (!LIVE){ const m = $("#modeBanner"); m.hidden = false; m.innerHTML = "<b>Demo mode.</b> Accounts and uploads are saved in this browser only. Songs marked demo use sample audio."; }
-  await refresh(); renderAcct(); route();
+  renderSocial(); await refresh(); renderAcct(); route();
 })();
 }
