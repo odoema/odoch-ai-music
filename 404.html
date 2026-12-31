@@ -6,7 +6,11 @@
 (function () {
   var base = "/";
   var m = location.pathname.match(/\/s\/([0-9a-f-]{36})(\.html)?\/?$/i);
-  location.replace(base + (m ? "#song-" + m[1] : ""));
+  // Carry where the visitor came from through this redirect, or it is lost.
+  var q = location.search, r = "";
+  try { r = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
+  if (!/[?&](ref|utm_source)=/.test(q) && r && r !== location.hostname) q += (q ? "&" : "?") + "ref=" + encodeURIComponent(r);
+  location.replace(base + q + (m ? "#song-" + m[1] : ""));
 })();
 </script>
 </head><body><p>Opening Odoch… <a href="/">Continue</a></p></body></html>

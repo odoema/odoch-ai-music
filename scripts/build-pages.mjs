@@ -36,13 +36,16 @@ for (const s of songs) {
 <meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${SITE}s/${s.id}.html">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
-<meta http-equiv="refresh" content="0; url=${esc(app)}">
+<meta http-equiv="refresh" content="3; url=${esc(app)}">
 <link rel="icon" type="image/png" href="../img/icon-64.png">
 </head><body style="font-family:system-ui,sans-serif;background:#11100f;color:#f6f1ea;text-align:center;padding:40px">
 <p><img src="${esc(img)}" alt="" width="240" style="border-radius:12px;max-width:80%"></p>
 <h1 style="font-size:24px">${esc(title)}</h1><p>${esc(desc)}</p>
 <p><a href="${esc(app)}" style="color:#ff7a59">Play it on Odoch</a></p>
-<script>location.replace(${JSON.stringify(app)});</script>
+<script>
+var q = location.search, r = ""; try { r = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
+if (!/[?&](ref|utm_source)=/.test(q) && r && r !== location.hostname) q += (q ? "&" : "?") + "ref=" + encodeURIComponent(r);
+location.replace(${JSON.stringify(SITE)} + q + ${JSON.stringify("#song-" + s.id)});</script>
 </body></html>
 `;
   writeFileSync(`s/${s.id}.html`, html); keep.add(`${s.id}.html`);

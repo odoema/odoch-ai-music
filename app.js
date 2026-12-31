@@ -354,8 +354,9 @@ function scoreboard(){
 }
 
 const SITE_BASE = location.origin + location.pathname.replace(/[^/]*$/, "");
-const songUrl = s => s.demo ? SITE_BASE + "#song-" + s.id : SITE_BASE + "s/" + s.id + ".html";
-const shareText = (s, short) => short ? `Listen to "${s.title}" by ${s.artist}, made with ${(SRC[s.source] || SRC.other).name}, on the Odoch AI Music charts` : `Listen to "${s.title}" by ${s.artist} on Odoch, the charts for AI-made music. Play it so it climbs the chart: ${songUrl(s)}`;
+// The tag says which share button a visitor came through ("Came from" in the owner's report).
+const songUrl = (s, tag) => s.demo ? SITE_BASE + "#song-" + s.id : SITE_BASE + "s/" + s.id + ".html" + (tag ? "?ref=" + tag : "");
+const shareText = (s, short) => short ? `Listen to "${s.title}" by ${s.artist}, made with ${(SRC[s.source] || SRC.other).name}, on the Odoch AI Music charts` : `Listen to "${s.title}" by ${s.artist} on Odoch, the charts for AI-made music. Play it so it climbs the chart: ${songUrl(s, "shared-whatsapp")}`;
 function renderSong(id){
   const s = byId(id);
   if (!s){ view().innerHTML = `<section class="band"><div class="wrap"><p class="empty">Song not found. <a href="#charts">Back to the charts</a></p></div></section>`; return; }
@@ -373,7 +374,7 @@ function renderSong(id){
         <button class="btn ${S.liked.has(s.id) ? "like on" : ""}" data-like="${esc(s.id)}">♥ ${S.liked.has(s.id) ? "Liked" : "Like"}</button>
         <button class="btn" data-share="${esc(s.id)}">Copy link</button>
         <a class="btn" href="https://wa.me/?text=${encodeURIComponent(shareText(s))}" target="_blank" rel="noopener">WhatsApp</a>
-        <a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText(s, true))}&url=${encodeURIComponent(songUrl(s))}" target="_blank" rel="noopener">Post on X</a>
+        <a class="btn" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText(s, true))}&url=${encodeURIComponent(songUrl(s, "shared-x"))}" target="_blank" rel="noopener">Post on X</a>
         ${s.paid_plan ? `<a class="btn ghost" href="#partners">License this song</a>` : ""}
         ${mine ? `<button class="btn ghost" data-del="${esc(s.id)}">Delete</button>` : ""}
       </div>
@@ -644,7 +645,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.play){ const s = byId(t.dataset.play); if (s) playSong(s, lists[t.dataset.list] || [s]); }
   else if (t.dataset.playall){ const l = lists[t.dataset.playall]; if (l?.length){ S.current = null; playSong(l[0], l); } }
   else if (t.dataset.like) like(t.dataset.like);
-  else if (t.dataset.share){ notify("share", {song:songName(byId(t.dataset.share))}); const url = location.href.split("#")[0] + "#song-" + t.dataset.share; try { await navigator.clipboard.writeText(url); toast("Link copied. Share it everywhere!"); } catch { toast(url); } }
+  else if (t.dataset.share){ notify("share", {song:songName(byId(t.dataset.share))}); const url = SITE_BASE + "?ref=copied-link#song-" + t.dataset.share; try { await navigator.clipboard.writeText(url); toast("Link copied. Share it everywhere!"); } catch { toast(url); } }
   else if (t.dataset.del){ const s = byId(t.dataset.del); if (t.dataset.sure){ try { await DB.deleteSong(s); await refresh(); toast("Song deleted."); location.hash = "#me"; } catch (ex) { toast(ex.message); } } else { t.dataset.sure = "1"; t.textContent = "Tap again to delete"; } }
   else if (t.dataset.authOpen) openAuth(t.dataset.authOpen);
   else if (t.dataset.auth){ authMode = t.dataset.auth; setAuthMode(); }
@@ -709,8 +710,24 @@ let lastView = null, seenAt = document.hidden ? 0 : Date.now();
 function viewed(h){
   if (h === lastView) return; const first = lastView === null; lastView = h;
   if (!first) return notify("page");
-  let from = ""; try { const q = new URLSearchParams(location.search), r = document.referrer && new URL(document.referrer).hostname; from = q.get("utm_source") || q.get("ref") || (r !== location.hostname && r) || ""; } catch {}
-  notify("open", {from});
+  notify("open", {from:cameFrom()});
+}
+// Best available answer to "which link, app or website brought this visit?" Empty when the browser doesn't say.
+function cameFrom(){
+  try {
+    const q = new URLSearchParams(location.search), u = navigator.userAgent, tag = q.get("ref") || q.get("utm_source");
+    if (tag){ // drop the tag from the address bar, so copying the address later doesn't pass it on
+      ["ref", "utm_source", "utm_medium", "utm_campaign"].forEach(k => q.delete(k));
+      history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "") + location.hash);
+      return tag.slice(0, 60);
+    }
+    const app = [[/Instagram/, "instagram"], [/FBAN|FBAV|FB_IAB/, "facebook"], [/musical_ly|BytedanceWebview|TikTok/i, "tiktok"], [/LinkedInApp/, "linkedin"], [/Snapchat/, "snapchat"], [/Twitter/, "x"], [/WhatsApp/, "whatsapp"], [/Telegram/, "telegram"]].find(([re]) => re.test(u));
+    if (app) return app[1];
+    const id = [["fbclid", "facebook"], ["igsh", "instagram"], ["igshid", "instagram"], ["ttclid", "tiktok"], ["twclid", "x"], ["gclid", "google-ads"]].find(([k]) => q.has(k));
+    if (id) return id[1];
+    const r = document.referrer && new URL(document.referrer).hostname; // Android apps can appear here as com.whatsapp
+    return r && r !== location.hostname ? r.slice(0, 60) : "";
+  } catch { return ""; }
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden){ seenAt = Date.now(); return; }
