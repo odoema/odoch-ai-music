@@ -4,7 +4,7 @@
 const SITE = 'https://odoema.github.io/odoch-ai-music/';
 const EVENTS = { open: 'Site opened', page: 'Page viewed', play: 'Song played', like: 'Song liked', share: 'Link copied',
   signup: 'Account created', login: 'Logged in', upload: 'Song uploaded', leave: 'Left the site' };
-const HEAD = ['Kampala time', 'Activity', 'Page', 'Song', 'Device', 'System', 'Browser', 'Came from', 'Visit', 'Visitor', 'Visible seconds'];
+const HEAD = ['Kampala time', 'Activity', 'Page', 'Song', 'Device', 'System', 'Browser', 'Came from', 'Visit', 'Visitor', 'Visible seconds', 'Emailed'];
 
 function setup() {
   const p = PropertiesService.getScriptProperties();
@@ -12,9 +12,10 @@ function setup() {
     const ss = SpreadsheetApp.create('Odoch AI Music - private activity log');
     ss.setSpreadsheetTimeZone('Africa/Kampala');
     const sh = ss.getSheets()[0].setName('Activity');
-    sh.appendRow(HEAD); sh.setFrozenRows(1); sh.getRange('A1:K1').setFontWeight('bold');
-    p.setProperties({ SHEET: ss.getId(), ALERTED: '1' });
+    sh.appendRow(HEAD); sh.setFrozenRows(1);
+    p.setProperty('SHEET', ss.getId());
   }
+  sheet_().getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendAlerts').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendAlerts').timeBased().everyMinutes(5).create();
   Logger.log('Log: https://docs.google.com/spreadsheets/d/' + p.getProperty('SHEET') + '/edit  Emails left today: ' + MailApp.getRemainingDailyQuota());
@@ -51,15 +52,17 @@ function doGet() { return ContentService.createTextOutput('ok'); }
 const esc_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function sendAlerts() {
-  const p = PropertiesService.getScriptProperties(), sh = sheet_(), last = sh.getLastRow(), from = Number(p.getProperty('ALERTED') || 1);
-  if (last <= from) { if (last < from) p.setProperty('ALERTED', String(last)); return; }
+  const p = PropertiesService.getScriptProperties(), sh = sheet_(), last = sh.getLastRow();
+  if (last < 2) return;
   if (MailApp.getRemainingDailyQuota() < 1) return;   // nothing is lost: it goes out when the allowance resets
-  const rows = sh.getRange(from + 1, 1, last - from, HEAD.length).getValues();
+  // The hourly backup task fills in the same Emailed column, so nothing is sent twice.
+  const top = Math.max(2, last - 1999), all = sh.getRange(top, 1, last - top + 1, HEAD.length).getValues();
+  const rows = all.filter(r => !r[11]);
   // Someone leaving is logged and added to the next alert, but does not trigger an email alone.
   if (rows.every(r => r[1] === EVENTS.leave)) return;
   const m = buildAlert_(rows, 'https://docs.google.com/spreadsheets/d/' + p.getProperty('SHEET') + '/edit');
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: m.subject, body: m.text, htmlBody: m.html, name: 'Odoch AI Music alerts' });
-  p.setProperty('ALERTED', String(last));
+  sh.getRange(top, 12, all.length, 1).setValues(all.map(r => [r[11] || 'script']));
 }
 
 function buildAlert_(rows, log) {
