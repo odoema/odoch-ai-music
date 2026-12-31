@@ -43,11 +43,11 @@ Do Step 2 first. Google sign-in runs through Supabase.
 
 1. Go to console.cloud.google.com, create a project (for example "Odoch"), then open **APIs & Services → OAuth consent screen**. Choose **External**, enter the app name "Odoch AI Music Rankings", your support email and your logo, and save.
 2. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Choose **Web application**.
-   - **Authorized JavaScript origins:** `https://odoema.github.io`
+   - **Authorized JavaScript origins:** `https://odochmusic.online`
    - **Authorized redirect URIs:** `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (copy the exact address from Supabase: **Authentication → Sign In / Providers → Google**)
 3. Copy the **Client ID** and **Client secret**.
 4. In Supabase, open **Authentication → Sign In / Providers → Google**, switch it on, paste the Client ID and secret, and save.
-5. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to `https://odoema.github.io/odoch-ai-music/` and add the same address under **Redirect URLs**.
+5. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to `https://odochmusic.online/` and add the same address under **Redirect URLs**.
 
 People who sign in with Google get a username made from their name automatically (for example `sarah_nakato`). Until Step 2 is done, the Google button explains that it isn't switched on yet.
 

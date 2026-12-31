@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync, exists
 const cfg = readFileSync("config.js", "utf8");
 const pick = k => (cfg.match(new RegExp(k + ':\\s*"([^"]*)"')) || [])[1] || "";
 const URL_ = pick("SUPABASE_URL"), KEY = pick("SUPABASE_ANON_KEY");
-const SITE = "https://odoema.github.io/odoch-ai-music/";
+const SITE = "https://odochmusic.online/";
 if (!URL_ || !KEY) { console.log("Demo mode: nothing to build."); process.exit(0); }
 
 const res = await fetch(`${URL_}/rest/v1/songs?select=id,title,artist,username,source,source_other,model,genre,cover_url,created_at&order=created_at.desc&limit=5000`,

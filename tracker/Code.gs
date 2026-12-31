@@ -1,7 +1,7 @@
 // Odoch AI Music: private activity log and email alerts.
 // Run setup() once. The site posts events to doPost; sendAlerts runs every 5 minutes
 // and emails the addresses in the ALERT_TO script property (default: the script's owner).
-const SITE = 'https://odoema.github.io/odoch-ai-music/';
+const SITE = 'https://odochmusic.online/';
 const EVENTS = { open: 'Site opened', page: 'Page viewed', play: 'Song played', like: 'Song liked', share: 'Link copied',
   signup: 'Account created', login: 'Logged in', upload: 'Song uploaded', leave: 'Left the site' };
 const HEAD = ['Kampala time', 'Activity', 'Page', 'Song', 'Device', 'System', 'Browser', 'Came from', 'Visit', 'Visitor', 'Visible seconds', 'Emailed'];
