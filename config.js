@@ -11,6 +11,7 @@
 window.ODOCH_CONFIG = {
   SUPABASE_URL: "https://yhhqbldnekqwaapytbqb.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloaHFibGRuZWtxd2FhcHl0YnFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjE1NTYsImV4cCI6MjExMjAzNzU1Nn0.PGZTIcALfyu57k1VfaaEhpbAr49qDp1uThZ43O7hPXM",
+  ALERT_URL: "",  // private activity log and owner alerts (tracker/Code.gs); empty = off
   MAX_AUDIO_MB: 25,
   CONTACT_EMAIL: "trampurides@gmail.com",       // shown on the Partners page and in report/deletion links
   // Paste full links once the accounts exist; each one appears in the site footer automatically.

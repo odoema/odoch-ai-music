@@ -470,7 +470,7 @@ function renderUpload(){
     try {
       const duration = await audioDuration(audioF);
       const song = await DB.addSong({title:v("title"), artist:v("artist"), source:srcSel, source_other:srcSel === "other" ? v("source_other") : null, model:v("model") || null, genre:v("genre"), ai_level:v("ai_level"), prompt:v("prompt") || null, lyrics:v("lyrics") || null, paid_plan:fd.get("paid_plan") === "yes", duration}, audioF, coverF);
-      await refresh(); toast("Your song is live on the charts!"); location.hash = "#song-" + song.id;
+      notify("upload", {song:songName(song)}); await refresh(); toast("Your song is live on the charts!"); location.hash = "#song-" + song.id;
     } catch (ex) { fail(ex.message || "Upload failed. Please try again."); btn.disabled = false; btn.textContent = "Publish to the charts"; }
   };
 }
@@ -576,10 +576,10 @@ $("#authForm").onsubmit = async e => {
   btn.disabled = true; err.textContent = "";
   try {
     if (authMode === "signup"){
-      const r = await DB.signUp(username, email, password);
+      const r = await DB.signUp(username, email, password); notify("signup");
       if (r.confirm){ err.textContent = ""; $("#authModal").hidden = true; toast("Check your email to confirm your account, then log in."); return; }
       toast(`Welcome to Odoch, @${username}!`);
-    } else { await DB.signIn(email, password); toast("Logged in."); }
+    } else { await DB.signIn(email, password); notify("login"); toast("Logged in."); }
     $("#authModal").hidden = true; f.reset(); await refresh(); renderAcct(); route();
   } catch (ex) { err.textContent = ex.message || "Something went wrong."; }
   finally { btn.disabled = false; }
@@ -615,7 +615,7 @@ audio.ontimeupdate = () => {
   if (!seeking) $("#pSeek").value = d ? t/d*1000 : 0;
   const s = S.current;
   if (s && !S.counted.has(s.id) && (t >= 10 || (d && t/d > .5))){
-    S.counted.add(s.id);
+    S.counted.add(s.id); notify("play", {song:songName(s)});
     if (!DB.user){ if (!S.nudged){ S.nudged = true; toast("Log in to make your plays count on the charts"); } return; }
     const k = "odoch_played_" + DB.user.id, seen = store.get(k, {}), now = Date.now();
     if (seen[s.id] && now - seen[s.id] < 864e5) return;
@@ -632,7 +632,7 @@ $("#pLike").onclick = () => S.current && like(S.current.id);
 
 async function like(id){
   if (!DB.user){ openAuth("signup"); toast("Create a free account to like songs."); return; }
-  try { const on = await DB.toggleLike(id); const s = byId(id); if (s) s.likes += on ? 1 : -1; on ? S.liked.add(id) : S.liked.delete(id);
+  try { const on = await DB.toggleLike(id); const s = byId(id); if (on) notify("like", {song:songName(s)}); if (s) s.likes += on ? 1 : -1; on ? S.liked.add(id) : S.liked.delete(id);
     if (S.current?.id === id) $("#pLike").classList.toggle("on", on); toast(on ? "Added to your likes" : "Removed from your likes");
     if (location.hash.startsWith("#song-")) route(); } catch (e) { toast(e.message); }
 }
@@ -644,7 +644,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.play){ const s = byId(t.dataset.play); if (s) playSong(s, lists[t.dataset.list] || [s]); }
   else if (t.dataset.playall){ const l = lists[t.dataset.playall]; if (l?.length){ S.current = null; playSong(l[0], l); } }
   else if (t.dataset.like) like(t.dataset.like);
-  else if (t.dataset.share){ const url = location.href.split("#")[0] + "#song-" + t.dataset.share; try { await navigator.clipboard.writeText(url); toast("Link copied. Share it everywhere!"); } catch { toast(url); } }
+  else if (t.dataset.share){ notify("share", {song:songName(byId(t.dataset.share))}); const url = location.href.split("#")[0] + "#song-" + t.dataset.share; try { await navigator.clipboard.writeText(url); toast("Link copied. Share it everywhere!"); } catch { toast(url); } }
   else if (t.dataset.del){ const s = byId(t.dataset.del); if (t.dataset.sure){ try { await DB.deleteSong(s); await refresh(); toast("Song deleted."); location.hash = "#me"; } catch (ex) { toast(ex.message); } } else { t.dataset.sure = "1"; t.textContent = "Tap again to delete"; } }
   else if (t.dataset.authOpen) openAuth(t.dataset.authOpen);
   else if (t.dataset.auth){ authMode = t.dataset.auth; setAuthMode(); }
@@ -670,7 +670,7 @@ let lastSrc = null;
 function route(){
   const h = decodeURIComponent(location.hash.slice(1)) || "home";
   const name = h.startsWith("song-") ? "song" : h.startsWith("source-") ? "source" : h.startsWith("u-") ? "user" : h;
-  track(name);
+  track(name); viewed(h);
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === name || (name === "source" && a.dataset.nav === "sources")));
   if (name === "source"){ const sid = h.slice(7); if (lastSrc !== sid){ lastSrc = sid; S.chartGenre = "all"; } } else lastSrc = null;
   ({ home:renderHome, charts:() => renderCharts(), sources:renderSources, about:renderAbout, pro:renderPricing, challenges:renderChallenges, partners:renderPartners, upload:renderUpload, search:renderSearch,
@@ -687,6 +687,36 @@ function track(page){
   const v = { page:String(page).slice(0, 40), ref:ref.slice(0, 100), source:(q.get("utm_source") || q.get("ref") || "").slice(0, 40), device:matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop", visitor:vid.slice(0, 40), first:firstVisit };
   firstVisit = false; DB.track(v).catch(() => {});
 }
+// Owner alerts: activity sent to a private log (tracker/Code.gs). No names, emails or IP addresses are sent.
+// Open the site once with ?owner=1 to leave this browser out of the log (?owner=0 puts it back).
+const VISIT = uid().slice(-8), songName = s => s ? `${s.title} by ${s.artist}` : "";
+{ const o = new URLSearchParams(location.search).get("owner"); if (o === "1" || o === "0"){ store.set("odoch_owner", o === "1"); toast(o === "1" ? "This browser is now left out of the activity log." : "This browser is back in the activity log."); } }
+function deviceInfo(){
+  const u = navigator.userAgent, ipad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  return { device: ipad || (/Android/.test(u) && !/Mobile/.test(u)) ? "Tablet" : /Mobi|iPhone|Android/.test(u) ? "Phone" : "Computer",
+    system: /Android/.test(u) ? "Android" : ipad || /iPhone|iPod/.test(u) ? "iOS" : /Windows/.test(u) ? "Windows" : /Macintosh/.test(u) ? "macOS" : /CrOS/.test(u) ? "ChromeOS" : /Linux/.test(u) ? "Linux" : "Other",
+    browser: /SamsungBrowser/.test(u) ? "Samsung Internet" : /Edg/.test(u) ? "Edge" : /OPR|Opera/.test(u) ? "Opera" : /Firefox|FxiOS/.test(u) ? "Firefox" : /Chrome|CriOS/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : "Other" };
+}
+function notify(event, extra = {}){
+  try {
+    if (!LIVE || !CFG.ALERT_URL || store.get("odoch_owner", false)) return;
+    const h = decodeURIComponent(location.hash.slice(1)) || "home", s = h.startsWith("song-") && byId(h.slice(5));
+    const body = JSON.stringify({ event, page:(h.startsWith("song-") ? "song" : h.startsWith("u-") ? "user" : h).slice(0, 60), song:songName(s), visit:VISIT, visitor:String(store.get("odoch_vid", "")).slice(-8), ...deviceInfo(), ...extra });
+    if (!navigator.sendBeacon?.(CFG.ALERT_URL, body)) fetch(CFG.ALERT_URL, {method:"POST", mode:"no-cors", keepalive:true, body}).catch(() => {});
+  } catch {}
+}
+let lastView = null, seenAt = document.hidden ? 0 : Date.now();
+function viewed(h){
+  if (h === lastView) return; const first = lastView === null; lastView = h;
+  if (!first) return notify("page");
+  let from = ""; try { const q = new URLSearchParams(location.search), r = document.referrer && new URL(document.referrer).hostname; from = q.get("utm_source") || q.get("ref") || (r !== location.hostname && r) || ""; } catch {}
+  notify("open", {from});
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden){ seenAt = Date.now(); return; }
+  const seconds = seenAt ? Math.round((Date.now() - seenAt) / 1000) : 0; seenAt = 0;
+  if (seconds && lastView !== null) notify("leave", {seconds});
+});
 function renderSocial(){
   const S2 = CFG.SOCIAL || {}, names = {tiktok:"TikTok", instagram:"Instagram", x:"X", whatsapp:"WhatsApp Channel", youtube:"YouTube"};
   const links = Object.entries(names).filter(([k]) => S2[k]).map(([k, n]) => `<a href="${esc(S2[k])}" target="_blank" rel="noopener">${n}</a>`);
