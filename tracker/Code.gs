@@ -1,6 +1,6 @@
 // Odoch AI Music: private activity log and email alerts.
 // Run setup() once. The site posts events to doPost; sendAlerts runs every 5 minutes
-// and emails the Google account that owns this script.
+// and emails the addresses in the ALERT_TO script property (default: the script's owner).
 const SITE = 'https://odoema.github.io/odoch-ai-music/';
 const EVENTS = { open: 'Site opened', page: 'Page viewed', play: 'Song played', like: 'Song liked', share: 'Link copied',
   signup: 'Account created', login: 'Logged in', upload: 'Song uploaded', leave: 'Left the site' };
@@ -61,7 +61,7 @@ function sendAlerts() {
   // Someone leaving is logged and added to the next alert, but does not trigger an email alone.
   if (rows.every(r => r[1] === EVENTS.leave)) return;
   const m = buildAlert_(rows, 'https://docs.google.com/spreadsheets/d/' + p.getProperty('SHEET') + '/edit');
-  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: m.subject, body: m.text, htmlBody: m.html, name: 'Odoch AI Music alerts' });
+  MailApp.sendEmail({ to: p.getProperty('ALERT_TO') || Session.getEffectiveUser().getEmail(), subject: m.subject, body: m.text, htmlBody: m.html, name: 'Odoch AI Music alerts' });
   sh.getRange(top, 12, all.length, 1).setValues(all.map(r => [r[11] || 'script']));
 }
 
