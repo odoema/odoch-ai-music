@@ -1,5 +1,90 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Odoch dashboard</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="refresh" content="0; url=https://claude.ai/artifact/MSH4vARUWfb3D9ARjAuwKH">
-</head><body><p>Opening the private dashboard… <a href="https://claude.ai/artifact/MSH4vARUWfb3D9ARjAuwKH">Continue</a></p></body></html>
+<title>Odoch dashboard</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" type="image/png" href="../img/icon-64.png">
+<style>*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--color-bg)}[hidden]{display:none!important}
+:root{color-scheme:light dark;--font-anthropic-sans:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;--cds-font-size-caption:12px;--cds-font-size-body:14px;--color-bg:#f3f2f1;--color-panel:#fff;--color-fg:#252423;--color-fg-muted:#605e5c;--color-border-line:#e1dfdd;--cds-text-secondary:#605e5c;--cds-chart-muted:#c8c6c4;--cds-chart-grid:#edebe9;--cds-chart-axis:#a19f9d;--cds-surface-popover:#fff;--cds-border:#c8c6c4;--cds-shadow-popover:0 4px 12px rgba(0,0,0,.15);--c0:#118DFF;--c1:#12239E;--c2:#E66C37;--c3:#6B007B}
+@media (prefers-color-scheme:dark){:root{--color-bg:#1b1a19;--color-panel:#252423;--color-fg:#f3f2f1;--color-fg-muted:#b3b0ad;--color-border-line:#3b3a39;--cds-text-secondary:#b3b0ad;--cds-chart-muted:#6e6b68;--cds-chart-grid:#323130;--cds-chart-axis:#605e5c;--cds-surface-popover:#323130;--cds-border:#605e5c;--c0:#4AA8FF;--c1:#8C9BFF;--c2:#F08A5D;--c3:#C77DD6}}
+.dash-select,.lg input{font:14px var(--font-anthropic-sans);padding:7px 8px;border:1px solid var(--cds-border);background:var(--color-panel);color:var(--color-fg);border-radius:2px}
+.dash-skeleton{opacity:.35}.pb-out{font:12px var(--font-anthropic-sans);background:none;border:0;color:var(--color-fg);text-decoration:underline;cursor:pointer;margin-left:8px}
+.lg{max-width:360px;margin:12vh auto 0;background:var(--color-panel);border:1px solid var(--color-border-line);border-top:6px solid #f2c811;padding:24px;font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.lg h1{font-size:20px;margin:0 0 6px}.lg p{font-size:14px;line-height:1.5;color:var(--color-fg-muted);margin:0 0 14px}.lg form{display:grid;gap:12px}.lg label{display:grid;gap:4px;font-size:13px;font-weight:600}.lg input{font-size:16px}
+.lg button{font:600 15px var(--font-anthropic-sans);padding:11px;border:0;background:var(--color-fg);color:var(--color-panel);cursor:pointer}.lg a{color:inherit}.lg .err{color:#c4314b;margin:0;min-height:1.2em}
+#note{font:13px var(--font-anthropic-sans);background:#fff4ce;color:#252423;padding:9px 12px;margin:0 0 10px}
+.pb{font-family:var(--font-anthropic-sans);color:var(--color-fg);display:grid;gap:10px}
+.pb-top{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;background:var(--color-panel);border:1px solid var(--color-border-line);border-left:6px solid #f2c811;padding:12px 16px}
+.pb-top h1{font-size:20px;font-weight:600;margin:0;line-height:1.25}.pb-top p{margin:0;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.pb-main{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.pb-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-content:start;align-items:end}
+.pb-tile{background:var(--color-panel);border:1px solid var(--color-border-line);padding:12px 14px;min-width:0}
+.pb-tile h2{font-size:14px;font-weight:600;margin:0 0 2px}.pb-tile p{margin:0 0 8px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);line-height:1.4}
+.pb-side label{display:grid;gap:4px;font-size:var(--cds-font-size-caption);font-weight:600;min-width:0}.pb-side select{width:100%;min-width:0}
+.pb-reset{font:600 var(--cds-font-size-caption)/1 var(--font-anthropic-sans);padding:9px 10px;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);cursor:pointer}
+.pb-grid{display:grid;gap:10px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.pb-grid>*{grid-column:span 12}
+.pb-kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+.pb-kpis .pb-tile{text-align:center;padding:12px 6px}
+.pb-v{display:block;font-size:30px;font-weight:600;line-height:1.2;min-height:1.2em;font-variant-numeric:tabular-nums}.pb-k{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.pb-chart{position:relative;min-height:210px}
+.pb-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-bottom:6px}
+.pb-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.pb-axis text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);font-family:var(--font-anthropic-sans)}
+.pb-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);padding:6px 9px;font-size:var(--cds-font-size-caption);white-space:pre;line-height:1.45;z-index:2}
+.pb-bars{display:grid;gap:4px;align-content:start;min-height:90px}
+.pb-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font:var(--cds-font-size-body)/1.35 var(--font-anthropic-sans);color:var(--color-fg);text-align:left;background:none;border:0;padding:4px;width:100%}
+button.pb-bar{cursor:pointer}button.pb-bar:hover{background:var(--color-bg)}button.pb-bar[aria-pressed=true]{outline:2px solid var(--color-fg)}
+.pb-bar span{overflow-wrap:anywhere}.pb-bar i{grid-column:1/-1;height:10px;display:block;min-width:3px}
+.pb-scroll{overflow:auto;max-height:420px}
+.pb-table{border-collapse:collapse;width:100%;font-size:13px}
+.pb-table th{position:sticky;top:0;background:var(--color-panel);text-align:left;font-weight:600;border-bottom:2px solid var(--color-fg-muted);white-space:nowrap}
+.pb-table th,.pb-table td{padding:6px 12px 6px 4px;vertical-align:top}.pb-table td{border-bottom:1px solid var(--color-border-line)}
+.pb-table tbody tr:nth-child(even){background:var(--color-bg)}
+.pb-table .n{text-align:right;font-variant-numeric:tabular-nums}.pb-table .t{white-space:nowrap}.pb-table .w{min-width:180px}
+.pb-msg{color:var(--color-fg-muted);margin:0;font-size:13px}
+@media (min-width:760px){.pb-w8{grid-column:span 8}.pb-w6{grid-column:span 6}.pb-w4{grid-column:span 4}}
+@media (min-width:1000px){.pb-main{grid-template-columns:168px minmax(0,1fr)}.pb-side{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<main class="lg" id="login"><h1>Odoch dashboard</h1><p>Private. Log in with the owner’s Odoch account.</p>
+<form id="form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><p class="err" id="err" role="alert"></p><button id="go">Log in</button></form>
+<p style="margin:14px 0 0">Use Google? <a href="../">Log in on the main site</a>, then come back here.</p></main>
+<div id="report" hidden><p id="note" role="status" hidden></p>
+<div class="pb">
+  <header class="pb-top"><h1 id="title">Odoch AI Music: site report</h1><p>odochmusic.online. Updates every minute while open. Last activity <b data-draw="last" data-source="kpis" data-field="last" data-row="0">—</b>, Kampala time <button type="button" class="pb-out" id="out">Log out</button></p></header>
+  <div class="pb-main">
+    <aside class="pb-side pb-tile" id="filters">
+      <label>Period<select class="dash-select" data-pick="period"><option value="today">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="all">All time</option></select></label>
+      <label>Interest<select class="dash-select" data-pick="interest"><option value="">All visits</option><option value="yes">Interested only</option><option value="no">Quick looks only</option></select></label>
+      <label>Device<select class="dash-select" data-draw="pick_device" data-source="choices"></select></label>
+      <label>Came from<select class="dash-select" data-draw="pick_source" data-source="choices"></select></label>
+      <label>First page<select class="dash-select" data-draw="pick_entry" data-source="choices"></select></label>
+      <button type="button" class="pb-reset" data-reset>Clear filters</button>
+    </aside>
+    <div class="pb-grid">
+      <section class="pb-kpis" id="headline-numbers">
+        <div class="pb-tile" id="k-visits" data-embeddable><span class="pb-v dash-skeleton" data-draw="visits" data-source="kpis" data-field="visits" data-row="0">—</span><span class="pb-k">Visits</span></div>
+        <div class="pb-tile" id="k-visitors" data-embeddable><span class="pb-v dash-skeleton" data-draw="visitors" data-source="kpis" data-field="visitors" data-row="0">—</span><span class="pb-k">Different browsers</span></div>
+        <div class="pb-tile" id="k-engaged" data-embeddable><span class="pb-v dash-skeleton" data-draw="engaged_share" data-source="kpis" data-field="engaged_share" data-row="0">—</span><span class="pb-k">Interested visits</span></div>
+        <div class="pb-tile" id="k-time" data-embeddable><span class="pb-v dash-skeleton" data-draw="median_seconds" data-source="kpis" data-field="median_seconds" data-row="0">—</span><span class="pb-k">Typical time on site</span></div>
+        <div class="pb-tile" id="k-plays" data-embeddable><span class="pb-v dash-skeleton" data-draw="plays" data-source="kpis" data-field="plays" data-row="0">—</span><span class="pb-k">Song plays</span></div>
+        <div class="pb-tile" id="k-reactions" data-embeddable><span class="pb-v dash-skeleton" data-draw="reactions" data-source="kpis" data-field="reactions" data-row="0">—</span><span class="pb-k">Likes and shares</span></div>
+        <div class="pb-tile" id="k-joins" data-embeddable><span class="pb-v dash-skeleton" data-draw="joins" data-source="kpis" data-field="joins" data-row="0">—</span><span class="pb-k">Sign-ups and uploads</span></div>
+      </section>
+      <section class="pb-tile pb-w8" id="visits-over-time" data-embeddable><h2>Visits by time and interest</h2><p>Interested means 10 seconds or more, a second page, or an action such as a play. Quick looks can include automated checks.</p>
+        <div data-source="timeline"><div class="pb-legend"><span><i data-key-real></i>Interested</span><span><i data-key-quick></i>Quick look</span></div><div class="pb-chart dash-skeleton" data-draw="timeline"></div></div></section>
+      <section class="pb-tile pb-w4" id="devices" data-embeddable><h2>Visits by device</h2><p>Click a slice to filter the page</p><div class="pb-chart dash-skeleton" data-draw="devices" data-source="devices"></div></section>
+      <section class="pb-tile pb-w4" id="journey" data-embeddable><h2>From visit to fan</h2><p>Visits that reached each step</p><div class="pb-bars dash-skeleton" data-draw="journey" data-source="journey"></div></section>
+      <section class="pb-tile pb-w4" id="entries" data-embeddable><h2>First page opened</h2><p>Click a bar to filter the page</p><div class="pb-bars dash-skeleton" data-draw="entries" data-source="entries"></div></section>
+      <section class="pb-tile pb-w4" id="sources" data-embeddable><h2>Where visits come from</h2><p>WhatsApp and most apps don’t say. Click to filter</p><div class="pb-bars dash-skeleton" data-draw="sources" data-source="sources"></div></section>
+      <section class="pb-tile pb-w6" id="busy-hours" data-embeddable><h2>Busy hours</h2><p>Visits by weekday and hour, Kampala time. Darker is busier.</p><div class="pb-chart dash-skeleton" data-draw="heat" data-source="heat"></div></section>
+      <section class="pb-tile pb-w6" id="songs" data-embeddable><h2>Songs</h2><p>A play counts after 10 seconds, or halfway through a shorter song</p>
+        <div class="pb-scroll"><table class="pb-table" data-source="songs" data-row-key="song"><thead><tr><th data-field="song">Song</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="views">Views</th><th class="n" data-field="likes">Likes</th><th class="n" data-field="shares">Shares</th></tr></thead><tbody data-draw="songs"></tbody></table></div><p class="pb-msg" id="songs-none" hidden>No song activity for these filters.</p></section>
+      <section class="pb-tile" id="latest-visits" data-embeddable><h2>Visit detail</h2><p>The 50 most recent, newest first. Claude’s test browsers are left out of every number.</p>
+        <div class="pb-scroll"><table class="pb-table" data-source="recent" data-row-key="visit"><thead><tr><th data-field="time">Kampala time</th><th data-field="device">Device</th><th data-field="source">Came from</th><th class="n" data-field="seconds">Seconds</th><th data-field="did">What they did</th></tr></thead><tbody data-draw="recent"></tbody></table></div><p class="pb-msg" id="recent-none" hidden>No visits for these filters.</p></section>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="d3.min.js"></script>
+<script src="dashboard.js"></script>
+</body></html>

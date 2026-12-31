@@ -30,11 +30,31 @@ function clean_(v, n) {
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
+// The private dashboard page sends its Odoch log-in token. Supabase says whose it is, and only the owner's account gets the log.
+const OWNER_ID = '9e38616e-7b9c-4541-b7b4-f205fdb49a39';
+const AUTH_URL = 'https://yhhqbldnekqwaapytbqb.supabase.co/auth/v1/user';
+const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloaHFibGRuZWtxd2FhcHl0YnFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjE1NTYsImV4cCI6MjExMjAzNzU1Nn0.PGZTIcALfyu57k1VfaaEhpbAr49qDp1uThZ43O7hPXM';
+function dashboard_(token) {
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return out({ error: 'login' });
+  const c = CacheService.getScriptCache(), k = 'd' + Math.floor(Date.now() / 60000), n = Number(c.get(k) || 0);
+  if (n >= 60) return out({ error: 'busy' });
+  c.put(k, String(n + 1), 120);
+  const res = UrlFetchApp.fetch(AUTH_URL, { headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return out({ error: 'login' });
+  if (JSON.parse(res.getContentText()).id !== OWNER_ID) return out({ error: 'owner' });
+  const sh = sheet_(), last = sh.getLastRow(), cols = HEAD.length - 1, top = Math.max(2, last - 9999);
+  const rows = last < 2 ? [] : sh.getRange(top, 1, last - top + 1, cols).getValues();
+  return out({ values: [HEAD.slice(0, cols)].concat(rows.map(x => [Utilities.formatDate(new Date(x[0]), 'Africa/Kampala', 'dd/MM/yyyy HH:mm:ss')].concat(x.slice(1).map(String)))) });
+}
+
 function doPost(e) {
   const done = ContentService.createTextOutput('ok');
   const raw = e && e.postData && e.postData.contents || '';
-  if (!raw || raw.length > 2000) return done;
+  if (!raw || raw.length > 8000) return done;
   let d; try { d = JSON.parse(raw); } catch (x) { return done; }
+  if (d && d.event === 'dashboard') return dashboard_(d.token);
+  if (raw.length > 2000) return done;
   if (!d || !Object.prototype.hasOwnProperty.call(EVENTS, d.event)) return done;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return done;
