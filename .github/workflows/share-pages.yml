@@ -1,0 +1,29 @@
+name: Build song pages
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: share-pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/build-pages.mjs
+      - name: Publish only if something changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A s sitemap.xml
+          if git diff --cached --quiet; then echo "No new or changed songs."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update song pages"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"

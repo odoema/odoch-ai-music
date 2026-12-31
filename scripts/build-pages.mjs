@@ -12,6 +12,9 @@ const res = await fetch(`${URL_}/rest/v1/songs?select=id,title,artist,username,s
   { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
 if (!res.ok) { console.error("Supabase error", res.status, await res.text()); process.exit(1); }
 const songs = await res.json();
+if (!Array.isArray(songs)) { console.error("Unexpected answer from Supabase"); process.exit(1); }
+// These songs use the site image in previews: their cover credits another artist.
+const SITE_IMAGE = new Set(["8bd8186a-d58d-4d19-937b-e04cff50fc69"]);
 
 const TOOLS = { suno: "Suno", udio: "Udio", elevenlabs: "ElevenLabs Music", riffusion: "Riffusion / Producer.ai", mureka: "Mureka", lyria: "Google Lyria / MusicFX",
   stableaudio: "Stable Audio", musicgen: "Meta MusicGen", boomy: "Boomy", aiva: "AIVA", soundraw: "Soundraw", mubert: "Mubert", loudly: "Loudly", beatoven: "Beatoven.ai", other: "an AI tool" };
@@ -23,7 +26,7 @@ for (const s of songs) {
   const tool = s.source === "other" && s.source_other ? s.source_other : (TOOLS[s.source] || "an AI tool");
   const title = `${s.title} by ${s.artist}`;
   const desc = `Made with ${tool}${s.model ? " " + s.model : ""}${s.genre ? " · " + s.genre : ""}. Listen and help it climb the Odoch AI Music charts.`;
-  const img = s.cover_url || SITE + "img/social.jpg";
+  const img = (!SITE_IMAGE.has(s.id) && s.cover_url) || SITE + "img/social.jpg";
   const app = `${SITE}#song-${s.id}`;
   const ld = { "@context": "https://schema.org", "@type": "MusicRecording", name: s.title, byArtist: { "@type": "MusicGroup", name: s.artist }, genre: s.genre || undefined, url: SITE + `s/${s.id}.html`, image: img, datePublished: s.created_at };
   const html = `<!DOCTYPE html>
@@ -52,7 +55,8 @@ location.replace(${JSON.stringify(SITE)} + q + ${JSON.stringify("#song-" + s.id)
 }
 for (const f of readdirSync("s")) if (f.endsWith(".html") && !keep.has(f)) unlinkSync(`s/${f}`); // removed songs
 
-const today = new Date().toISOString().slice(0, 10);
+// Newest song date, not today's, so a run with no new songs changes nothing.
+const today = songs.map(s => (s.created_at || "").slice(0, 10)).sort().pop() || new Date().toISOString().slice(0, 10);
 const urls = [[SITE, today, "daily", "1.0"], [SITE + "privacy.html", today, "yearly", "0.2"], [SITE + "terms.html", today, "yearly", "0.2"],
   ...songs.map(s => [`${SITE}s/${s.id}.html`, (s.created_at || today).slice(0, 10), "weekly", "0.6"])];
 writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d, f, p]) => `  <url><loc>${u}</loc><lastmod>${d}</lastmod><changefreq>${f}</changefreq><priority>${p}</priority></url>`).join("\n")}\n</urlset>\n`);
