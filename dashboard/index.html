@@ -46,12 +46,10 @@ button.pb-bar{cursor:pointer}button.pb-bar:hover{background:var(--color-bg)}butt
 @media (min-width:760px){.pb-w8{grid-column:span 8}.pb-w6{grid-column:span 6}.pb-w4{grid-column:span 4}}
 @media (min-width:1000px){.pb-main{grid-template-columns:168px minmax(0,1fr)}.pb-side{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<main class="lg" id="login"><h1>Odoch dashboard</h1><p>Private. Log in with the owner’s Odoch account.</p>
-<form id="form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><p class="err" id="err" role="alert"></p><button id="go">Log in</button></form>
-<p style="margin:14px 0 0">Use Google? <a href="../">Log in on the main site</a>, then come back here.</p></main>
+<main class="lg" id="login"><h1>Odoch dashboard</h1><p>This report is private. Open it with your private link, found in the “Dashboard link” tab of your activity log in Google Sheets.</p><p class="err" id="err" role="alert"></p></main>
 <div id="report" hidden><p id="note" role="status" hidden></p>
 <div class="pb">
-  <header class="pb-top"><h1 id="title">Odoch AI Music: site report</h1><p>odochmusic.online. Updates every minute while open. Last activity <b data-draw="last" data-source="kpis" data-field="last" data-row="0">—</b>, Kampala time <button type="button" class="pb-out" id="out">Log out</button></p></header>
+  <header class="pb-top"><h1 id="title">Odoch AI Music: site report</h1><p>odochmusic.online. Updates every minute while open. Last activity <b data-draw="last" data-source="kpis" data-field="last" data-row="0">—</b>, Kampala time <button type="button" class="pb-out" id="out">Forget this device</button></p></header>
   <div class="pb-main">
     <aside class="pb-side pb-tile" id="filters">
       <label>Period<select class="dash-select" data-pick="period"><option value="today">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="all">All time</option></select></label>
@@ -96,7 +94,6 @@ button.pb-bar{cursor:pointer}button.pb-bar:hover{background:var(--color-bg)}butt
 </div>
 </div>
 <script src="../config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="d3.min.js"></script>
 <script src="dashboard.js"></script>
 </body></html>

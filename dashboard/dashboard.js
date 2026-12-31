@@ -213,31 +213,27 @@ dash.onData(() => { for (const id of ['songs', 'recent']) { const g = dash.data(
 // Live view: ask the log again every minute, only while someone is looking at the page.
 setInterval(() => { if (!document.hidden && open) dash.refresh('activity'); }, 60000);
 
-const $ = (id) => document.getElementById(id), CFG = window.ODOCH_CONFIG, sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth: {flowType: 'pkce', persistSession: true, detectSessionInUrl: false}});
+const $ = (id) => document.getElementById(id), CFG = window.ODOCH_CONFIG, SAVED = 'odoch_dash_key';
+const keep = { get() { try { return localStorage.getItem(SAVED) || ''; } catch { return ''; } }, set(v) { try { v ? localStorage.setItem(SAVED, v) : localStorage.removeItem(SAVED); } catch {} } };
+let key = keep.get();
+function takeKey() { const m = location.hash.match(/^#key=([0-9a-f]{64})$/); if (!m) return false; key = m[1]; keep.set(key); history.replaceState(null, '', location.pathname); return true; }
 function show(view, message = '') { open = view === 'report'; $('login').hidden = open; $('report').hidden = !open; $('err').textContent = message; }
 const note = (t) => { $('note').textContent = t; $('note').hidden = !t; };
+function clear() { log = {status: 'loading', data: []}; memo = {}; document.querySelectorAll('[data-draw]').forEach((el) => el.replaceChildren()); }
 let busy = false;
 async function load() {
-  if (busy) return; busy = true;
+  if (busy) return; if (!key) return show('login'); busy = true;
   try {
-    const {data} = await sb.auth.getSession(), token = data.session && data.session.access_token;
-    if (!token) return show('login');
-    const r = await (await fetch(CFG.ALERT_URL, {method: 'POST', body: JSON.stringify({event: 'dashboard', token})})).json();
-    if (r.error === 'login') return show('login', 'Please log in again.');
-    if (r.error === 'owner') { await sb.auth.signOut({scope: 'local'}); return show('login', 'That account can’t open this dashboard.'); }
-    if (!r.values) throw new Error('busy');
+    const r = await (await fetch(CFG.ALERT_URL, {method: 'POST', body: JSON.stringify({event: 'dashboard', key})})).json();
+    if (r.error === 'key') { key = ''; keep.set(''); clear(); return show('login', 'That link no longer works. Open the newest one from your activity log.'); }
+    if (!r.values) throw new Error('no data');
     log = {status: 'ok', data: L.activity.fn({answer: r})}; note(''); show('report'); run();
   } catch (e) {
-    if (log.status === 'ok') note('Couldn’t update just now. These are the last numbers loaded.'); else show('login', 'The dashboard couldn’t load. Check your connection and try again.');
+    if (log.status === 'ok') note('Couldn’t update just now. These are the last numbers loaded.'); else show('login', 'The dashboard couldn’t load. Check your connection and reload the page.');
   } finally { busy = false; }
 }
-$('form').addEventListener('submit', async (e) => {
-  e.preventDefault(); $('go').disabled = true; $('err').textContent = '';
-  const {error} = await sb.auth.signInWithPassword({email: $('email').value.trim().toLowerCase(), password: $('password').value});
-  $('password').value = ''; if (error) $('err').textContent = 'That email or password didn’t work.'; else await load();
-  $('go').disabled = false;
-});
-$('out').addEventListener('click', async () => { await sb.auth.signOut({scope: 'local'}); log = {status: 'loading', data: []}; memo = {}; document.querySelectorAll('[data-draw]').forEach((el) => el.replaceChildren()); show('login'); });
+$('out').addEventListener('click', () => { key = ''; keep.set(''); clear(); show('login', 'This device has forgotten your link.'); });
 let wide = innerWidth, t; addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; clearTimeout(t); t = setTimeout(run, 150); });
+addEventListener('hashchange', () => { if (takeKey()) load(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && open) load(); });
-load();
+takeKey(); if (key) $('err').textContent = 'Loading…'; load();
