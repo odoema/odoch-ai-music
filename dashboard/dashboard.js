@@ -3,7 +3,7 @@ const C = {}, L = {}, D = {}, O = [], P0 = {period: '7', interest: '', device: '
 let P = {...P0}, memo = {}, log = {status: 'loading', data: []}, open = false;
 const dash = {
   colors: ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)'], params: () => P, setParams(p) { P = {...P, ...p}; run(); }, resetParams() { P = {...P0}; run(); },
-  loader: (id, o) => { L[id] = o; }, calc: (id, o) => { C[id] = o; }, draw: (id, fn) => { D[id] = fn; }, onData: (fn) => { O.push(fn); }, refresh: () => load(),
+  loader: (id, o) => { L[id] = o; }, calc: (id, o) => { C[id] = o; }, draw: (id, fn) => { if (fn) D[id] = fn; else if (open) document.querySelectorAll('[data-draw="' + id + '"]').forEach(D[id]); }, onData: (fn) => { O.push(fn); }, refresh: () => load(),
   data(id) {
     if (id === 'activity') return log;
     if (!memo[id]) { const g = C[id].inputs.map(dash.data), bad = g.find((x) => x.status !== 'ok'); memo[id] = bad ? {status: bad.status, data: []} : {status: 'ok', data: C[id].fn(...g.map((x) => x.data))}; }
@@ -11,6 +11,7 @@ const dash = {
   }
 };
 function run() { if (!open) return; memo = {}; O.forEach((f) => f()); for (const n in D) document.querySelectorAll('[data-draw="' + n + '"]').forEach(D[n]); }
+
 
 dash.loader('activity', {description: 'Turns the sheet’s cells into one row per logged activity, using its header row.', fn: ({answer}) => {
   const v = (answer && answer.values) || [];
@@ -35,10 +36,23 @@ dash.calc('all_visits', {title: 'Visits in this period', description: 'One row p
   const by = new Map();
   for (const e of [...period_events].sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0)) { if (!by.has(e.visit)) by.set(e.visit, []); by.get(e.visit).push(e); }
   const names = {home: 'Home', charts: 'Charts', song: 'A song', sources: 'AI sources', challenges: 'Challenges', pro: 'Pricing', about: 'About', upload: 'Upload', search: 'Search', partners: 'Partners', user: 'A creator', me: 'My profile'};
+  const channels = [[/whatsapp|^wa\.me$/, 'WhatsApp'], [/facebook|^fb\b/, 'Facebook'], [/instagram/, 'Instagram'], [/tiktok/, 'TikTok'], [/telegram|^t\.me$/, 'Telegram'], [/linkedin|^lnkd\.in$/, 'LinkedIn'], [/snapchat/, 'Snapchat'], [/youtube|^youtu\.be$/, 'YouTube'], [/^t\.co$|twitter|(^|[.-])x(\.com|$|-)/, 'X'], [/google/, 'Google'], [/bing\.com/, 'Bing'], [/^email/, 'Email'], [/^poster/, 'Poster or QR code']];
+  const label = (raw) => {
+    const t = raw.trim().toLowerCase();
+    if (t === 'copied-link') return 'Copied song link';
+    if (/\.github\.io$/.test(t)) return 'Your old site address';
+    if (t === 'is.gd') return 'Short link (is.gd)';
+    const hit = channels.find(([re]) => re.test(t)); if (!hit) return raw;
+    if (/^shared-/.test(t)) return hit[1] + ' (song share button)';
+    const part = t.includes('.') ? '' : t.split('-').slice(1).join(' ');
+    return part && !/^ads$/.test(part) ? hit[1] + ': ' + part : part ? hit[1] + ' ads' : hit[1];
+  };
+  const known = new Set();
   return [...by].map(([visit, r]) => {
     const has = (...a) => r.some((e) => a.includes(e.activity)), seconds = r.reduce((s, e) => s + (e.seconds || 0), 0);
-    return {visit, visitor: (r.find((e) => e.visitor) || {}).visitor || '', time: r[0].time, device: [r[0].device, r[0].system, r[0].browser].join(', '), type: r[0].device || 'Unknown', source: (r.find((e) => e.source) || {}).source || 'Direct or unknown',
-      entry: names[r[0].page] || (/^source-/.test(r[0].page) ? 'An AI tool chart' : 'Other'), seconds, did: r.filter((e) => e.activity !== 'Left the site').map((e) => e.activity + ': ' + (e.song || e.page)).join('; ') || 'Came back to an open page',
+    const visitor = (r.find((e) => e.visitor) || {}).visitor || '', raw = (r.find((e) => e.source) || {}).source;
+    const source = raw ? label(raw) : known.has(visitor) ? 'Came back on their own' : 'Not known'; if (visitor) known.add(visitor);
+    return {visit, visitor, time: r[0].time, device: [r[0].device, r[0].system, r[0].browser].join(', '), type: r[0].device || 'Unknown', source, entry: names[r[0].page] || (/^source-/.test(r[0].page) ? 'An AI tool chart' : 'Other'), seconds, did: r.filter((e) => e.activity !== 'Left the site').map((e) => e.activity + ': ' + (e.song || e.page)).join('; ') || 'Came back to an open page',
       played: has('Song played'), reacted: has('Song liked', 'Link copied'), joined: has('Account created'), interested: seconds >= 10 || has('Song played', 'Song liked', 'Link copied', 'Account created', 'Logged in', 'Song uploaded', 'Page viewed')};
   });
 }});
@@ -72,9 +86,9 @@ dash.calc('devices', {title: 'Visits by device', description: 'Visits counted by
   const m = new Map(); for (const v of visit_rows) m.set(v.type, (m.get(v.type) || 0) + 1);
   return [...m].map(([name, visits]) => ({name, visits})).sort((a, b) => b.visits - a.visits);
 }});
-dash.calc('sources', {title: 'Where visits come from', description: 'Visits counted by the website or link tag that sent them.', inputs: ['visit_rows'], fn: (visit_rows) => {
-  const m = new Map(); for (const v of visit_rows) m.set(v.source, (m.get(v.source) || 0) + 1);
-  return [...m].map(([name, visits]) => ({name, visits})).sort((a, b) => b.visits - a.visits).slice(0, 8);
+dash.calc('sources', {title: 'Where visits come from', description: 'Visits, interested visits and visits with a play, for each app, website or tagged link.', inputs: ['visit_rows'], fn: (visit_rows) => {
+  const m = new Map(); for (const v of visit_rows) { const s = m.get(v.source) || {name: v.source, visits: 0, interested: 0, played: 0}; s.visits++; if (v.interested) s.interested++; if (v.played) s.played++; m.set(v.source, s); }
+  return [...m.values()].sort((a, b) => b.visits - a.visits).slice(0, 12);
 }});
 dash.calc('entries', {title: 'First page opened', description: 'Visits counted by the page they started on.', inputs: ['visit_rows'], fn: (visit_rows) => {
   const m = new Map(); for (const v of visit_rows) m.set(v.entry, (m.get(v.entry) || 0) + 1);
@@ -141,8 +155,20 @@ for (const id of ['entries', 'sources', 'journey']) dash.draw(id, (el) => {
   el.replaceChildren(...g.data.map((r) => { const d = document.createElement(PICK[id] ? 'button' : 'div'), a = document.createElement('span'), b = document.createElement('span'), i = document.createElement('i');
     d.className = 'pb-bar'; a.textContent = r.name; b.textContent = num(r.visits); b.dataset.source = id; b.dataset.field = 'visits'; b.dataset.where = 'name=' + encodeURIComponent(r.name); i.style.width = r.visits / most * 100 + '%'; i.style.background = r.visits ? dash.colors[0] : 'transparent';
     if (PICK[id]) { d.type = 'button'; d.setAttribute('aria-pressed', dash.params()[PICK[id]] === r.name); d.onclick = () => toggle(PICK[id], r.name); }
-    d.append(a, b, i); return d; }));
+    d.append(a, b, i); if (id === 'sources') { const m = document.createElement('small'); m.textContent = num(r.interested) + ' interested, ' + num(r.played) + ' played a song'; d.append(m); } return d; }));
 });
+const field = (n) => { const el = document.querySelector('[data-link="' + n + '"]'); return el ? el.value.trim() : ''; };
+const madeLink = () => {
+  let u; try { u = new URL(/^https?:/i.test(field('page')) ? field('page') : 'https://' + field('page')); } catch { return ''; }
+  if (!/^(www\.)?odochmusic\.online$/.test(u.hostname)) return '';
+  u.protocol = 'https:'; u.hostname = 'odochmusic.online';
+  const part = field('detail').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  u.search = '?ref=' + (field('channel') || 'whatsapp') + (part ? '-' + part : ''); return u.href;
+};
+const tell = (id) => ['link-copied', 'link-failed', 'link-bad'].forEach((x) => document.querySelectorAll('#' + x).forEach((el) => { el.hidden = x !== id; }));
+dash.draw('made_link', (el) => { el.textContent = madeLink() || '—'; });
+document.querySelectorAll('[data-link]').forEach((el) => el.addEventListener('input', () => { dash.draw('made_link'); tell(madeLink() ? '' : 'link-bad'); }));
+document.querySelectorAll('[data-link-form]').forEach((f) => f.addEventListener('submit', async (e) => { e.preventDefault(); const link = madeLink(); if (!link) return tell('link-bad'); try { await navigator.clipboard.writeText(link); tell('link-copied'); } catch { tell('link-failed'); } }));
 const HUE = {Phone: 0, Computer: 1, Tablet: 2, Unknown: 3};
 const tipAt = (tip, W, x, y, text) => { tip.attr('hidden', null).text(text); const n = tip.node(); tip.style('left', Math.max(0, Math.min(W - n.offsetWidth, x - n.offsetWidth / 2)) + 'px').style('top', Math.max(0, y - n.offsetHeight - 8) + 'px'); };
 dash.draw('devices', (el) => {

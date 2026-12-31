@@ -33,6 +33,9 @@
 .pb-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font:var(--cds-font-size-body)/1.35 var(--font-anthropic-sans);color:var(--color-fg);text-align:left;background:none;border:0;padding:4px;width:100%}
 button.pb-bar{cursor:pointer}button.pb-bar:hover{background:var(--color-bg)}button.pb-bar[aria-pressed=true]{outline:2px solid var(--color-fg)}
 .pb-bar span{overflow-wrap:anywhere}.pb-bar i{grid-column:1/-1;height:10px;display:block;min-width:3px}
+.pb-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 18px}.pb-bar small{grid-column:1/-1;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pb-form{display:grid;gap:8px}.pb-form label{display:grid;gap:3px;font-size:var(--cds-font-size-caption);font-weight:600;min-width:0}.pb-form input{font:14px var(--font-anthropic-sans);padding:7px 8px;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);min-width:0;width:100%}.pb-form select{width:100%}
+.pb-link{font-size:13px;overflow-wrap:anywhere;background:var(--color-bg);padding:8px;user-select:all}
 .pb-scroll{overflow:auto;max-height:420px}
 .pb-table{border-collapse:collapse;width:100%;font-size:13px}
 .pb-table th{position:sticky;top:0;background:var(--color-panel);text-align:left;font-weight:600;border-bottom:2px solid var(--color-fg-muted);white-space:nowrap}
@@ -73,7 +76,16 @@ button.pb-bar{cursor:pointer}button.pb-bar:hover{background:var(--color-bg)}butt
       <section class="pb-tile pb-w4" id="devices" data-embeddable><h2>Visits by device</h2><p>Click a slice to filter the page</p><div class="pb-chart dash-skeleton" data-draw="devices" data-source="devices"></div></section>
       <section class="pb-tile pb-w4" id="journey" data-embeddable><h2>From visit to fan</h2><p>Visits that reached each step</p><div class="pb-bars dash-skeleton" data-draw="journey" data-source="journey"></div></section>
       <section class="pb-tile pb-w4" id="entries" data-embeddable><h2>First page opened</h2><p>Click a bar to filter the page</p><div class="pb-bars dash-skeleton" data-draw="entries" data-source="entries"></div></section>
-      <section class="pb-tile pb-w4" id="sources" data-embeddable><h2>Where visits come from</h2><p>WhatsApp and most apps don’t say. Click to filter</p><div class="pb-bars dash-skeleton" data-draw="sources" data-source="sources"></div></section>
+      <section class="pb-tile pb-w4" id="link-maker"><h2>Make a trackable link</h2><p>Share this link and its visits appear by name under “Came from”.</p>
+        <form class="pb-form" data-link-form>
+          <label>Page or song link<input type="text" data-link="page" value="https://odochmusic.online/" autocomplete="off"></label>
+          <label>Where you’ll share it<select class="dash-select" data-link="channel"><option value="whatsapp">WhatsApp</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="x">X</option><option value="telegram">Telegram</option><option value="email">Email</option><option value="poster">Poster or QR code</option></select></label>
+          <label>Which group or post<input type="text" data-link="detail" placeholder="e.g. MBA class" maxlength="28" autocomplete="off"></label>
+          <output data-draw="made_link" class="pb-link">—</output>
+          <button type="submit" class="pb-reset">Copy link</button>
+          <span class="pb-msg" id="link-copied" role="status" hidden>Copied. Paste it where you’ll share it.</span><span class="pb-msg" id="link-failed" role="status" hidden>Couldn’t copy. Select the link above instead.</span><span class="pb-msg" id="link-bad" role="status" hidden>Use a link from odochmusic.online.</span>
+        </form></section>
+      <section class="pb-tile" id="sources" data-embeddable><h2>Where visits come from</h2><p>Click one to filter the page. “Not known” means the browser didn’t say, or the visit was before midday on 31 Dec 2026, when naming was added.</p><div class="pb-bars pb-cols dash-skeleton" data-draw="sources" data-source="sources"></div></section>
       <section class="pb-tile pb-w6" id="busy-hours" data-embeddable><h2>Busy hours</h2><p>Visits by weekday and hour, Kampala time. Darker is busier.</p><div class="pb-chart dash-skeleton" data-draw="heat" data-source="heat"></div></section>
       <section class="pb-tile pb-w6" id="songs" data-embeddable><h2>Songs</h2><p>A play counts after 10 seconds, or halfway through a shorter song</p>
         <div class="pb-scroll"><table class="pb-table" data-source="songs" data-row-key="song"><thead><tr><th data-field="song">Song</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="views">Views</th><th class="n" data-field="likes">Likes</th><th class="n" data-field="shares">Shares</th></tr></thead><tbody data-draw="songs"></tbody></table></div><p class="pb-msg" id="songs-none" hidden>No song activity for these filters.</p></section>
